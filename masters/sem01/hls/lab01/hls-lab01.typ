@@ -1,6 +1,6 @@
 #import "@local/uni:0.2.1": *
 
-#let meta = toml("meta.example.toml")
+#let meta = toml("../meta.example.toml")
 
 #show: project.with(
   work_type: "Практична задача",
