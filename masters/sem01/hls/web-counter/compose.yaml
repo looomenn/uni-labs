@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: counter
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-counter_dev}
+      POSTGRES_DB: hls
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
+    external: true
+    name: hls-pgdata
