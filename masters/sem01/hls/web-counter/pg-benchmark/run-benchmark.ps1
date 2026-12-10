@@ -3,7 +3,8 @@ param(
         "inplace",
         "rowlock",
         "serialisable",
-        "optimistic"
+        "optimistic",
+        "sharded",
     ),
     [int[]]$ClientCounts = @(1, 2, 5, 10),
     [int]$TotalOperations = 1000

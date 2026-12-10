@@ -29,6 +29,7 @@ type BenchmarkResult struct {
 	Strategy string
 	Clients int
 	RequestsPerClient int
+	Shards int
 	Expected int
 	Actual int
 	Elapsed time.Duration
@@ -36,6 +37,18 @@ type BenchmarkResult struct {
 	P50 time.Duration
 	P95 time.Duration
 	P99 time.Duration
+}
+
+
+type IncrementFunc func(context.Context, *sql.DB, int) error
+
+
+func withoutClientIndex(
+    increment func(context.Context, *sql.DB) error,
+) IncrementFunc {
+    return func(ctx context.Context, database *sql.DB, _ int) error {
+        return increment(ctx, database)
+    }
 }
 
 
@@ -50,6 +63,8 @@ func main() {
 	requests := flag.Int("requests", 10, "Number of requests per client")
 
 	output := flag.String("output", "", "Output file for benchmark results (optional)")
+
+	shards := flag.Int("shards", 10, "Number of counter shards")
 
 	flag.Parse()
 
@@ -75,24 +90,42 @@ func main() {
 	log.Println("Connected to PostgreSQL")
 
 
-	var increment func(context.Context, *sql.DB) error
+	var increment IncrementFunc
 	metrics := &BenchmarkMetrics{}
 
 	switch *strategy {
 	case "lost":
-		increment = incWithLostUpdate
+		increment = withoutClientIndex(incWithLostUpdate)
+
 	case "serialisable":
-		increment = func(ctx context.Context, db *sql.DB) error {
-			return incSerialisableWithRetry(ctx, db, metrics)
-		}
+		increment = withoutClientIndex(
+			func(ctx context.Context, db *sql.DB) error {
+				return incSerialisableWithRetry(ctx, db, metrics)
+			},
+		)
+
 	case "inplace":
-		increment = incInPlace
+		increment = withoutClientIndex(incInPlace)
+
 	case "rowlock":
-		increment = incWithRowLock
+		increment = withoutClientIndex(incWithRowLock)
+
 	case "optimistic":
-		increment = func(ctx context.Context, db *sql.DB) error {
-			return incOptimistic(ctx, db, metrics)
+		increment = withoutClientIndex(
+			func(ctx context.Context, db *sql.DB) error {
+				return incOptimistic(ctx, db, metrics)
+			},
+		)
+
+	case "sharded":
+		if *shards < 1 || *shards > 10 {
+			log.Fatal("shards must be between 1 and 10")
 		}
+
+		increment = func(ctx context.Context, db *sql.DB, clientIndex int) error {
+			return incSharded(ctx, db, clientIndex, *shards)
+		}
+
 	default:
 		log.Fatalf("unknown strategy: %s", *strategy)
 	}
@@ -113,6 +146,9 @@ func main() {
 		log.Fatal(err)
 	}
 	result.Retries = int(metrics.Retries.Load())
+	if *strategy == "sharded" {
+		result.Shards = *shards
+	}
 	throughput := float64(result.Expected) / result.Elapsed.Seconds()
 
 	if *output != "" {
@@ -138,15 +174,19 @@ func runBenchmark(
 	ctx context.Context,
 	database *sql.DB,
 	strategy string,
-	increment func(context.Context, *sql.DB) error,
+	increment IncrementFunc,
 	clients int,
 	requestsPerClient int,
 ) (BenchmarkResult, error) {
 
 	// reset the counter before benchmarking
-	_, err := database.ExecContext(ctx,
-		"UPDATE user_counter SET counter = 0, version = 0 WHERE user_id = 1",
-	)
+	resetQuery := "UPDATE user_counter SET counter = 0, version = 0 WHERE user_id = 1"
+
+	if strategy == "sharded" {
+		resetQuery = "UPDATE user_counter_shards SET counter = 0 WHERE user_id = 1"
+	}
+
+	_, err := database.ExecContext(ctx, resetQuery)
 	if err != nil {
 		return BenchmarkResult{}, fmt.Errorf("reset counter: %w", err)
 	}
@@ -168,7 +208,7 @@ func runBenchmark(
 			for requestIndex := 0; requestIndex < requestsPerClient; requestIndex++ {
 				operationStart := time.Now()
 
-				if err := increment(ctx, database); err != nil {
+				if err := increment(ctx, database, clientIndex); err != nil {
 					errors <- fmt.Errorf(
 						"client %dm request %d: %w",
 						clientIndex, requestIndex, err,
@@ -197,10 +237,19 @@ func runBenchmark(
 		return BenchmarkResult{}, err
 	}
 
+	countQuery := "SELECT counter FROM user_counter WHERE user_id = 1"
+
+	if strategy == "sharded" {
+		countQuery = `
+			SELECT COALESCE(SUM(counter), 0)
+			FROM user_counter_shards
+			WHERE user_id = 1
+		`
+	}
+
 	var actualCounter int
-	err = database.QueryRowContext(ctx,
-		"SELECT counter FROM user_counter WHERE user_id = 1",
-	).Scan(&actualCounter)
+
+	err = database.QueryRowContext(ctx, countQuery).Scan(&actualCounter)
 	if err != nil {
 		return BenchmarkResult{}, fmt.Errorf("read final counter: %w", err)
 	}
@@ -419,6 +468,7 @@ func writeBenchmarkCSV(path string, result BenchmarkResult) error {
         "strategy",
         "clients",
         "requests_per_client",
+		"shards",
         "expected",
         "actual",
         "elapsed_seconds",
@@ -438,10 +488,17 @@ func writeBenchmarkCSV(path string, result BenchmarkResult) error {
     elapsedSeconds := result.Elapsed.Seconds()
     throughput := float64(result.Expected) / elapsedSeconds
 
+	shardsValue := ""
+
+	if result.Strategy == "sharded" {
+		shardsValue = strconv.Itoa(result.Shards)
+	}
+
     row := []string{
         result.Strategy,
         strconv.Itoa(result.Clients),
         strconv.Itoa(result.RequestsPerClient),
+		shardsValue,
         strconv.Itoa(result.Expected),
         strconv.Itoa(result.Actual),
         strconv.FormatFloat(elapsedSeconds, 'f', 4, 64),
@@ -450,6 +507,7 @@ func writeBenchmarkCSV(path string, result BenchmarkResult) error {
 		strconv.FormatFloat(result.P50.Seconds()*1000, 'f', 3, 64),
 		strconv.FormatFloat(result.P95.Seconds()*1000, 'f', 3, 64),
 		strconv.FormatFloat(result.P99.Seconds()*1000, 'f', 3, 64),
+		
     }
 
     if err := writer.Write(row); err != nil {
@@ -472,4 +530,38 @@ func percentile(sorted []time.Duration, p int) time.Duration {
 
     index := (p*len(sorted)+99)/100 - 1
     return sorted[index]
+}
+
+
+func incSharded(
+	ctx context.Context,
+	database *sql.DB,
+	clientIndex int,
+	shardCount int,
+) error {
+    shardID := clientIndex % shardCount
+
+    result, err := database.ExecContext(
+        ctx,
+        `UPDATE user_counter_shards
+         SET counter = counter + 1
+         WHERE user_id = $1 AND shard_id = $2`,
+        1,
+        shardID,
+    )
+    if err != nil {
+        return fmt.Errorf("increment shard %d: %w", shardID, err)
+    }
+
+    affectedRows, err := result.RowsAffected()
+    if err != nil {
+        return fmt.Errorf("check affected rows: %w", err)
+    }
+
+    if affectedRows != 1 {
+        return fmt.Errorf("shard %d: expected 1 updated row, got %d",
+            shardID, affectedRows)
+    }
+
+    return nil
 }
