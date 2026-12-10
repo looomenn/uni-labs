@@ -10,6 +10,7 @@ import (
 	"log"
 	"math/rand"
 	"os"
+	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -32,6 +33,9 @@ type BenchmarkResult struct {
 	Actual int
 	Elapsed time.Duration
 	Retries int
+	P50 time.Duration
+	P95 time.Duration
+	P99 time.Duration
 }
 
 
@@ -123,6 +127,9 @@ func main() {
 	fmt.Printf("Elapsed: %.4f s\n", result.Elapsed.Seconds())
 	fmt.Printf("Throughput: %.2f ops/s\n", throughput)
 	fmt.Printf("Retries: %d\n", metrics.Retries.Load())
+	fmt.Printf("p50: %.3f ms\n", result.P50.Seconds()*1000)
+	fmt.Printf("p95: %.3f ms\n", result.P95.Seconds()*1000)
+	fmt.Printf("p99: %.3f ms\n", result.P99.Seconds()*1000)
 
 }
 
@@ -147,15 +154,20 @@ func runBenchmark(
 	var waitGroup sync.WaitGroup
 	start := make(chan struct{})
 	errors := make(chan error, clients)
+	latencies := make([][]time.Duration, clients)
 
 	for clientIndex := 0; clientIndex < clients; clientIndex++ {
 		waitGroup.Add(1)
+
+		latencies[clientIndex] = make([]time.Duration, requestsPerClient)
 
 		go func(clientIndex int){
 			defer waitGroup.Done()
 			<-start
 
 			for requestIndex := 0; requestIndex < requestsPerClient; requestIndex++ {
+				operationStart := time.Now()
+
 				if err := increment(ctx, database); err != nil {
 					errors <- fmt.Errorf(
 						"client %dm request %d: %w",
@@ -163,6 +175,8 @@ func runBenchmark(
 					)
 					return
 				}
+
+				latencies[clientIndex][requestIndex] = time.Since(operationStart)
 			}
 		}(clientIndex)
 	}
@@ -171,6 +185,12 @@ func runBenchmark(
 	close(start)
 	waitGroup.Wait()
 	elapsed := time.Since(startTime)
+
+	allLatencies := make([]time.Duration, 0, clients*requestsPerClient)
+	for _, clientLatencies := range latencies {
+		allLatencies = append(allLatencies, clientLatencies...)
+	}
+	slices.Sort(allLatencies)
 
 	close(errors)
 	for err := range errors {
@@ -192,6 +212,9 @@ func runBenchmark(
 		Expected: clients * requestsPerClient,
 		Actual: actualCounter,
 		Elapsed: elapsed,
+		P50: percentile(allLatencies, 50),
+		P95: percentile(allLatencies, 95),
+		P99: percentile(allLatencies, 99),
 	}, nil
 }
 
@@ -401,6 +424,9 @@ func writeBenchmarkCSV(path string, result BenchmarkResult) error {
         "elapsed_seconds",
         "throughput",
         "retries",
+		"p50_ms",
+		"p95_ms",
+		"p99_ms",
     }
 
     if info.Size() == 0 {
@@ -421,6 +447,9 @@ func writeBenchmarkCSV(path string, result BenchmarkResult) error {
         strconv.FormatFloat(elapsedSeconds, 'f', 4, 64),
         strconv.FormatFloat(throughput, 'f', 2, 64),
         strconv.Itoa(result.Retries),
+		strconv.FormatFloat(result.P50.Seconds()*1000, 'f', 3, 64),
+		strconv.FormatFloat(result.P95.Seconds()*1000, 'f', 3, 64),
+		strconv.FormatFloat(result.P99.Seconds()*1000, 'f', 3, 64),
     }
 
     if err := writer.Write(row); err != nil {
@@ -433,4 +462,14 @@ func writeBenchmarkCSV(path string, result BenchmarkResult) error {
     }
 
     return nil
+}
+
+
+func percentile(sorted []time.Duration, p int) time.Duration {
+    if len(sorted) == 0 {
+        return 0
+    }
+
+    index := (p*len(sorted)+99)/100 - 1
+    return sorted[index]
 }
