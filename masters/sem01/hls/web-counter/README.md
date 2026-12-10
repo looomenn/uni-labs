@@ -1,13 +1,15 @@
 # Web Counter
 
-A small Go HTTP server and load-testing client for comparing in-memory and disk-backed counters under concurrent requests.
+A small Go HTTP server and load-testing client for comparing in-memory, disk-backed, and PostgreSQL counters under concurrent requests. The project also includes direct PostgreSQL benchmarks for investigating concurrent update strategies and counter sharding.
 
 ## Requirements
 
 - [Go](https://go.dev/dl/) installed and available on `PATH` (use a version supported by `go.mod`)
-- Windows: PowerShell 5.1 or later, for `run-http-benchmarks.ps1`
+- Windows: PowerShell 5.1 or later, for the benchmark and development scripts
 - macOS / Linux: Bash, for `run-http-benchmarks.sh`
-- No third-party Go packages are required by the benchmark scripts
+- PostgreSQL access configured through DATABASE_URL for direct SQL benchmarks
+
+The Go module uses `github.com/jackc/pgx/v5` for PostgreSQL access through `database/sql`. Dependencies are managed by `go.mod` and `go.sum`.
 
 Check your installation with `go version`.
 
@@ -16,18 +18,30 @@ Check your installation with `go version`.
 ```text
 web-counter/
 ├── go.mod
+├── go.sum
 ├── server/
 │   ├── main.go
 │   ├── memory.go
 │   ├── disk.go
+│   ├── postgres.go
 │   └── *_test.go
 ├── client/
 │   └── main.go
+├── pg-benchmark/
+│   ├── main.go
+│   ├── run-benchmarks.ps1
+│   └── results/                  # Generated SQL benchmark results
+├── sql/
+│   └── init.sql
+├── scripts/
+│   └── dev-server.ps1
+├── compose.yaml
+├── .env.example
 ├── run-http-benchmarks.ps1
 ├── run-http-benchmarks.sh
 └── results/
-    ├── benchmarks/        # Generated when scripts run
-    └── profiles/          # Optional pprof files
+    ├── benchmarks/              # Generated HTTP benchmark results
+    └── profiles/                # Optional pprof files
 ```
 
 ## Server
@@ -40,9 +54,13 @@ The server exposes the following GET endpoints:
 | `/count` | Read the current value    |
 | `/reset` | Reset the counter to zero |
 
-The memory mode uses an atomic integer. The disk mode stores the value in a file, serializes updates with a mutex, and calls `Sync()` after writing.
+Three storage modes are available:
 
-Run the server from this directory:
+- Memory: stores the counter in process memory with synchronization for concurrent access.
+- Disk: stores the value in a file, serializes updates with a mutex, and calls Sync() after writing.
+- PostgreSQL: stores the value in a database and increments it using an atomic UPDATE counter = counter + 1 statement.
+
+Run the server from the `web-counter/` directory:
 
 ```bash
 go run ./server -storage=memory -addr=127.0.0.1:8080
@@ -54,6 +72,41 @@ Or enable disk storage:
 go run ./server -storage=disk -addr=127.0.0.1:8080 -file=counter.dat
 ```
 
+### PostgreSQL setup
+
+Create a local configuration file from `.env.example`, then set your own PostgreSQL credentials and an available host port. Do not commit `.env`.
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Start the database:
+
+```powershell
+docker compose --env-file .env up -d --wait db
+```
+
+The database runs in a Docker container with a persistent volume. Apply the schema from `sql/init.sql` after the first start (and again when the schema changes):
+
+```powershell
+$config = Get-Content -Raw .env | ConvertFrom-StringData
+Get-Content -Raw .\sql\init.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U $config.POSTGRES_USER -d $config.POSTGRES_DB
+```
+
+PostgreSQL does not reapply this file automatically on subsequent starts. The SQL script is designed to create its tables and initial rows if they do not exist.
+
+On Windows, the development helper starts PostgreSQL and runs the HTTP server with `DATABASE_URL` loaded from `.env`:
+
+```powershell
+.\scripts\dev-server.ps1
+```
+
+Alternatively, provide `DATABASE_URL` in your environment and start the server manually:
+
+```bash
+go run ./server -storage=postgres -addr=127.0.0.1:8080
+```
+
 ## Client
 
 In another terminal, run:
@@ -62,28 +115,28 @@ In another terminal, run:
 go run ./client -clients=10 -requests=10000 -url=http://127.0.0.1:8080
 ```
 
-The client resets the counter before the run, sends the specified number of requests per client, measures elapsed time, calculates RPS, and checks the final counter value. The `-requests` value is per client, not the total.
+The client resets the counter before the run, sends the specified number of requests per client, measures elapsed time, calculates RPS, and checks the final counter value. The `-requests` value is **per client**, not the total.
 
-## Run all benchmarks
+## HTTP benchmarks
 
-The scripts build the server and client once, start the server for each storage mode, and run 1, 2, 5, and 10 clients × 10,000 requests per client. They save one text log per scenario, stop the server, and remove temporary executables. Do not leave another server running on port 8080.
+The PowerShell benchmark builds the server and client, starts the server for each selected storage mode, and runs the configured client counts. By default, it compares **memory, disk, and PostgreSQL** with 1, 2, 5, and 10 clients, each sending 10,000 requests. PostgreSQL mode uses `.env` and Docker Compose.
 
 **Windows (PowerShell):**
 
 ```powershell
-.\run-benchmarks.ps1
+.\run-http-benchmarks.ps1
+```
+
+To change the workload or select backends:
+
+```powershell
+.\run-http-benchmarks.ps1 -ClientCounts 10 -RequestsPerClient 1000 -StorageModes memory,postgres
 ```
 
 If script execution is blocked by PowerShell policy, use:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\run-http-benchmarks.ps1
-```
-
-Change the port or request count if needed:
-
-```powershell
-.\run-http-benchmarks.ps1 -Port 8081 -RequestsPerClient 100
 ```
 
 **macOS / Linux (Bash):**
@@ -98,8 +151,62 @@ Optional overrides:
 PORT=8081 REQUESTS_PER_CLIENT=100 bash ./run-http-benchmarks.sh
 ```
 
-Each run creates a directory under `results/benchmarks/` with logs such as `memory-clients-5.txt` and `disk-clients-10.txt`. Both scripts can be invoked from any working directory as long as they remain in the project root.
-Note: Disk benchmarks may take several minutes because each increment `calls Sync()`. Benchmark runs do not enable CPU profiling.
+**Note:** The Bash script currently benchmarks **memory and disk only**; the PostgreSQL backend is included in the PowerShell script.
+
+HTTP benchmark runs produce per-scenario logs and a summary CSV in a timestamped directory under `results/benchmarks/`. Do not leave another server running on the selected HTTP port. Disk and PostgreSQL benchmarks can take substantially longer than memory benchmarks because each successful update must be persisted.
+
+## PostgreSQL concurrency benchmarks
+
+The standalone `pg-benchmark/` program tests updates directly against PostgreSQL, without HTTP. It supports six strategies:
+
+| Strategy       | Principle                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| `lost`         | Read the counter, increment in Go, and write it back without conflict protection; updates may be lost. |
+| `serialisable` | Use a `SERIALIZABLE` transaction and retry the entire transaction after a serialization failure.       |
+| `inplace`      | Increment atomically with a single SQL `UPDATE`.                                                       |
+| `rowlock`      | Lock the row with `SELECT ... FOR UPDATE` before updating it in the same transaction.                  |
+| `optimistic`   | Check the row version during `UPDATE` and retry after conflicts.                                       |
+| `sharded`      | Distribute increments among multiple rows to reduce contention for a single row.                       |
+
+Start PostgreSQL, ensure the schema from `sql/init.sql` has been applied, and set `DATABASE_URL` in the terminal running the benchmark. On Windows, load it from the local `.env` file:
+
+```powershell
+$config = Get-Content -Raw .env | ConvertFrom-StringData
+$user = [uri]::EscapeDataString($config.POSTGRES_USER)
+$password = [uri]::EscapeDataString($config.POSTGRES_PASSWORD)
+$dbName = [uri]::EscapeDataString($config.POSTGRES_DB)
+$env:DATABASE_URL = "postgres://$($user):$($password)@127.0.0.1:$($config.POSTGRES_PORT)/$($dbName)?sslmode=disable"
+```
+
+The connection details must match the database configured in `.env`. Do not commit passwords or real connection strings.
+
+Run a single strategy from `web-counter/`:
+
+```powershell
+go run ./pg-benchmark -strategy=inplace -clients=10 -requests=1000
+```
+
+For sharding, use `-shards` to choose the number of rows used by the benchmark (currently 1 to 10):
+
+```powershell
+go run ./pg-benchmark -strategy=sharded -clients=10 -requests=1000 -shards=10
+```
+
+The benchmark resets the relevant counter before each run, verifies the final count, and reports elapsed time, throughput, retry count, and latency percentiles (`p50`, `p95`, and `p99`). A sharded counter is read as the sum of its shard values. The `-requests` value is **per client** here as well.
+
+Use the existing PowerShell runner to compare strategies and client counts:
+
+```powershell
+.\pg-benchmark\run-benchmarks.ps1
+```
+
+For a specific workload:
+
+```powershell
+.\pg-benchmark\run-benchmarks.ps1 -ClientCounts 10 -TotalOperations 10000
+```
+
+Results are written to CSV files under `pg-benchmark/results/`. The sharded strategy records the number of shards in its `shards` column; that column is empty for strategies that do not use sharding. A high retry count can substantially reduce throughput even when all logical increments succeed.
 
 ## Tests
 
@@ -126,4 +233,11 @@ curl -o memory.pprof 'http://127.0.0.1:8080/debug/pprof/profile?seconds=10'
 go tool pprof -http=127.0.0.1:9090 memory.pprof
 ```
 
-Run the client while the profile is being collected. The memory-mode workload may need more requests to keep the server busy throughout the sampling period. Open View → Flame Graph in the pprof UI. For Windows, use curl.exe rather than the PowerShell alias curl if applicable
+Run the client while the profile is being collected. The memory-mode workload may need more requests to keep the server busy throughout sampling. Open **View → Flame Graph** in the pprof UI. On Windows, use `curl.exe` rather than the PowerShell `curl` alias if applicable.
+
+## Laboratory reports
+
+The shared implementation is used by two laboratory works:
+
+- [Lab 01](../lab01/) — concurrent HTTP requests, memory and disk storage, throughput, and CPU profiling.
+- [Lab 02](../lab02/) — PostgreSQL concurrency strategies, HTTP storage comparison, latency, and sharded counters.
