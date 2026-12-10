@@ -1,17 +1,18 @@
+param(
+    [string[]]$Strategies = @(
+        "inplace",
+        "rowlock",
+        "serialisable",
+        "optimistic"
+    ),
+    [int[]]$ClientCounts = @(1, 2, 5, 10),
+    [int]$TotalOperations = 1000
+)
+
 $ErrorActionPreference = "Stop"
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $resultsDir = Join-Path $PSScriptRoot "results"
-
-$strategies = @(
-    "inplace",
-    "rowlock",
-    "serialisable",
-    "optimistic"
-)
-
-$clientCounts = @(1, 2, 5, 10)
-$totalOperations = 1000
 
 New-Item -ItemType Directory -Force -Path $resultsDir | Out-Null
 
