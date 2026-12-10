@@ -5,8 +5,8 @@ A small Go HTTP server and load-testing client for comparing in-memory and disk-
 ## Requirements
 
 - [Go](https://go.dev/dl/) installed and available on `PATH` (use a version supported by `go.mod`)
-- Windows: PowerShell 5.1 or later, for `run-benchmarks.ps1`
-- macOS / Linux: Bash, for `run-benchmarks.sh`
+- Windows: PowerShell 5.1 or later, for `run-http-benchmarks.ps1`
+- macOS / Linux: Bash, for `run-http-benchmarks.sh`
 - No third-party Go packages are required by the benchmark scripts
 
 Check your installation with `go version`.
@@ -23,8 +23,8 @@ web-counter/
 │   └── *_test.go
 ├── client/
 │   └── main.go
-├── run-benchmarks.ps1
-├── run-benchmarks.sh
+├── run-http-benchmarks.ps1
+├── run-http-benchmarks.sh
 └── results/
     ├── benchmarks/        # Generated when scripts run
     └── profiles/          # Optional pprof files
@@ -77,25 +77,25 @@ The scripts build the server and client once, start the server for each storage 
 If script execution is blocked by PowerShell policy, use:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\run-benchmarks.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\run-http-benchmarks.ps1
 ```
 
 Change the port or request count if needed:
 
 ```powershell
-.\run-benchmarks.ps1 -Port 8081 -RequestsPerClient 100
+.\run-http-benchmarks.ps1 -Port 8081 -RequestsPerClient 100
 ```
 
 **macOS / Linux (Bash):**
 
 ```bash
-bash ./run-benchmarks.sh
+bash ./run-http-benchmarks.sh
 ```
 
 Optional overrides:
 
 ```bash
-PORT=8081 REQUESTS_PER_CLIENT=100 bash ./run-benchmarks.sh
+PORT=8081 REQUESTS_PER_CLIENT=100 bash ./run-http-benchmarks.sh
 ```
 
 Each run creates a directory under `results/benchmarks/` with logs such as `memory-clients-5.txt` and `disk-clients-10.txt`. Both scripts can be invoked from any working directory as long as they remain in the project root.
