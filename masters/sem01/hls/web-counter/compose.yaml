@@ -2,13 +2,18 @@ services:
   db:
     image: postgres:17
     environment:
-      POSTGRES_USER: counter
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-counter_dev}
-      POSTGRES_DB: hls
+      POSTGRES_USER: ${POSTGRES_USER:-counter}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-hls}
     ports:
-      - '127.0.0.1:5432:5432'
+      - '127.0.0.1:${POSTGRES_PORT:-15432}:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB']
+      interval: 2s
+      timeout: 3s
+      retries: 15
 
 volumes:
   pgdata:
