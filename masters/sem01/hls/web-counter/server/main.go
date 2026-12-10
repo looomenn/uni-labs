@@ -1,11 +1,14 @@
 package main
 
 import (
+	"context"
+	"database/sql"
 	"flag"
 	"fmt"
 	"log"
 	"net/http"
 	_ "net/http/pprof"
+	"os"
 )
 
 // fmt: for formatiing strings and printing to the console
@@ -44,6 +47,25 @@ func main(){
 		}
 		
 		counter = diskCounter
+
+	case "postgres":
+		databaseURL := os.Getenv("DATABASE_URL")
+		if databaseURL == "" {
+			log.Fatal("DATABASE_URL environment variable is not set")
+		}
+
+		database, err := sql.Open("pgx", databaseURL)
+		if err != nil {
+			log.Fatalf("Failed to connect to database: %v", err)
+		}
+
+		defer database.Close()
+
+		if err := database.PingContext(context.Background()); err != nil {
+			log.Fatal(err)
+		}
+
+		counter = NewPostgresCounter(database)
 	
 	default:
 		log.Fatalf("Uknown storage type: %s", *storage)
