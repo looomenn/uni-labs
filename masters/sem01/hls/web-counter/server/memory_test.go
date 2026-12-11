@@ -34,7 +34,7 @@ func TestMemoryCounterConcurrent(test *testing.T) {
 	for workerIndex := 0; workerIndex < 10; workerIndex++ {
 		waitGroup.Add(1)
 
-		go func () {
+		go func() {
 			defer waitGroup.Done()
 
 			for increment := 0; increment < 1000; increment++ {
@@ -43,7 +43,7 @@ func TestMemoryCounterConcurrent(test *testing.T) {
 					return
 				}
 			}
-		} ()
+		}()
 	}
 
 	waitGroup.Wait()

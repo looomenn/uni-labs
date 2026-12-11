@@ -1,8 +1,8 @@
 package main
 
 import (
-	"sync"
 	"path/filepath"
+	"sync"
 	"testing"
 )
 
@@ -103,11 +103,11 @@ func TestDiskCounterConcurrent(test *testing.T) {
 	defer diskCounter.file.Close()
 
 	assertCounterValue(test, diskCounter, 0)
-	
+
 	for workerIndex := 0; workerIndex < 4; workerIndex++ {
 		waitGroup.Add(1)
 
-		go func () {
+		go func() {
 			defer waitGroup.Done()
 
 			for increment := 0; increment < 10; increment++ {
@@ -116,7 +116,7 @@ func TestDiskCounterConcurrent(test *testing.T) {
 					return
 				}
 			}
-		} ()
+		}()
 	}
 
 	waitGroup.Wait()
