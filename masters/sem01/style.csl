@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0" default-locale="uk-UA">
+  <info>
+    <title>ДСТУ 8302:2015</title>
+    <id>https://local/styles/dstu-8302-2015-typst</id>
+    <link href="https://local/styles/dstu-8302-2015-typst" rel="self"/>
+    <category citation-format="numeric"/>
+    <category field="generic-base"/>
+    <summary>Бібліографічне посилання за ДСТУ 8302:2015 для Typst/Hayagriva.</summary>
+    <updated>2026-10-31T00:00:00+00:00</updated>
+  </info>
+
+  <locale xml:lang="uk">
+    <terms>
+      <term name="et-al">та ін.</term>
+      <term name="and">і</term>
+      <term name="no date">б. д.</term>
+      <term name="page" form="short">
+        <single>С.</single>
+        <multiple>С.</multiple>
+      </term>
+      <term name="volume" form="short">Т.</term>
+      <term name="issue" form="short">№</term>
+      <term name="edition" form="short">вид.</term>
+      <term name="editor" form="short">ред.</term>
+      <term name="translator" form="short">пер.</term>
+    </terms>
+  </locale>
+
+  <macro name="author">
+    <names variable="author">
+      <name delimiter=", " delimiter-precedes-last="never"
+            initialize-with=". " name-as-sort-order="all" sort-separator=" "
+            et-al-min="4" et-al-use-first="3"/>
+      <substitute>
+        <names variable="editor"/>
+      </substitute>
+    </names>
+  </macro>
+
+  <macro name="title">
+    <text variable="title"/>
+  </macro>
+
+  <macro name="container">
+    <choose>
+      <if variable="container-title">
+        <text variable="container-title"/>
+      </if>
+      <else-if type="webpage post-weblog dataset software entry" match="any">
+        <text variable="publisher"/>
+      </else-if>
+    </choose>
+  </macro>
+
+  <macro name="issued-year">
+    <choose>
+      <if variable="issued">
+        <date variable="issued">
+          <date-part name="year"/>
+        </date>
+      </if>
+    </choose>
+  </macro>
+
+  <macro name="imprint">
+    <group delimiter=", ">
+      <group delimiter=" : ">
+        <text variable="publisher-place"/>
+        <text variable="publisher"/>
+      </group>
+      <text macro="issued-year"/>
+    </group>
+  </macro>
+
+  <macro name="pages">
+    <group delimiter=" ">
+      <label variable="page" form="short"/>
+      <text variable="page"/>
+    </group>
+  </macro>
+
+  <macro name="number-of-pages">
+    <group delimiter=" ">
+      <text variable="number-of-pages"/>
+      <text value="с."/>
+    </group>
+  </macro>
+
+  <macro name="access">
+    <group delimiter=" ">
+      <text variable="URL" prefix="URL: "/>
+      <date variable="accessed" prefix="(дата звернення: " suffix=")">
+        <date-part name="day" form="numeric-leading-zeros" suffix="."/>
+        <date-part name="month" form="numeric-leading-zeros" suffix="."/>
+        <date-part name="year"/>
+      </date>
+    </group>
+  </macro>
+
+  <citation collapse="citation-number">
+    <sort>
+      <key variable="citation-number"/>
+    </sort>
+    <layout prefix="[" suffix="]" delimiter="; ">
+      <group delimiter=", ">
+        <text variable="citation-number"/>
+        <group delimiter=" ">
+          <label variable="locator" form="short"/>
+          <text variable="locator"/>
+        </group>
+      </group>
+    </layout>
+  </citation>
+
+  <bibliography second-field-align="flush" entry-spacing="0" line-spacing="1">
+    <sort>
+      <key variable="citation-number"/>
+    </sort>
+    <layout suffix=".">
+      <text variable="citation-number" suffix="."/>
+      <group delimiter=". ">
+        <text macro="author"/>
+        <text macro="title"/>
+        <text macro="container"/>
+        <choose>
+          <if type="book thesis report" match="any">
+            <group delimiter=". ">
+              <text macro="imprint"/>
+              <text macro="number-of-pages"/>
+            </group>
+          </if>
+          <else-if type="article-journal article-magazine article-newspaper chapter paper-conference" match="any">
+            <group delimiter=". ">
+              <text macro="issued-year"/>
+              <group delimiter=" ">
+                <label variable="issue" form="short"/>
+                <text variable="issue"/>
+              </group>
+              <text macro="pages"/>
+            </group>
+          </else-if>
+          <else>
+            <text macro="issued-year"/>
+          </else>
+        </choose>
+        <text macro="access"/>
+      </group>
+    </layout>
+  </bibliography>
+</style>
