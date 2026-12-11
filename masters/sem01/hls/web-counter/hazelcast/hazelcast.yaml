@@ -1,0 +1,22 @@
+hazelcast:
+  cluster-name: hls-lab03
+
+  network:
+    port:
+      port: 5701
+      auto-increment: false
+
+    join:
+      multicast:
+        enabled: false
+
+      tcp-ip:
+        enabled: true
+        member-list:
+          - hz1:5701
+          - hz2:5701
+          - hz3:5701
+
+  cp-subsystem:
+    cp-member-count: 3
+    group-size: 3

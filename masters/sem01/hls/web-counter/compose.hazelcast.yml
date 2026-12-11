@@ -1,0 +1,25 @@
+x-hazelcast-common: &hazelcast-common
+  image: hazelcast/hazelcast:5.4.0
+  environment:
+    JAVA_OPTS: >-
+      -Dhazelcast.config=/opt/hazelcast/config_ext/hazelcast.yaml
+      -Xms128m
+      -Xmx512m
+  volumes:
+    - ./hazelcast/hazelcast.yaml:/opt/hazelcast/config_ext/hazelcast.yaml:ro
+
+services:
+  hz1:
+    <<: *hazelcast-common
+    ports:
+      - '127.0.0.1:15701:5701'
+
+  hz2:
+    <<: *hazelcast-common
+    ports:
+      - '127.0.0.1:15702:5701'
+
+  hz3:
+    <<: *hazelcast-common
+    ports:
+      - '127.0.0.1:15703:5701'
