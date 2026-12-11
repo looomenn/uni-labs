@@ -1,17 +1,19 @@
 # Web Counter
 
-A small Go HTTP server and load-testing client for comparing in-memory, disk-backed, and PostgreSQL counters under concurrent requests. The project also includes direct PostgreSQL benchmarks for investigating concurrent update strategies and counter sharding.
+A small Go HTTP server and load-testing client for comparing in-memory, disk-backed, PostgreSQL, and Hazelcast CP counters under concurrent requests. The project also includes direct PostgreSQL and Hazelcast benchmarks for investigating concurrent update strategies, contention, and counter sharding.
 
 ## Requirements
 
 - [Go](https://go.dev/dl/) installed and available on `PATH` (use a version supported by `go.mod`)
+- [Docker](https://docs.docker.com/get-docker/) with Docker Compose, for PostgreSQL and Hazelcast
 - Windows: PowerShell 5.1 or later, for the benchmark and development scripts
-- macOS / Linux: Bash, for `run-http-benchmarks.sh`
-- PostgreSQL access configured through DATABASE_URL for direct SQL benchmarks
+- macOS / Linux: Bash, for the HTTP benchmarks of memory and disk storage
+- PostgreSQL access configured through `DATABASE_URL` for direct SQL benchmarks
+- Hazelcast 5.4.0 (provided by Docker Compose)
 
-The Go module uses `github.com/jackc/pgx/v5` for PostgreSQL access through `database/sql`. Dependencies are managed by `go.mod` and `go.sum`.
+The Go module uses `github.com/jackc/pgx/v5` for PostgreSQL access through `database/sql` and `github.com/hazelcast/hazelcast-go-client` for Hazelcast. Dependencies are managed by `go.mod` and `go.sum`.
 
-Check your installation with `go version`.
+Check the Go installation with `go version`.
 
 ## Project structure
 
@@ -24,6 +26,7 @@ web-counter/
 │   ├── memory.go
 │   ├── disk.go
 │   ├── postgres.go
+│   ├── hazelcast.go
 │   └── *_test.go
 ├── client/
 │   └── main.go
@@ -31,11 +34,16 @@ web-counter/
 │   ├── main.go
 │   ├── run-benchmarks.ps1
 │   └── results/                  # Generated SQL benchmark results
+├── hazelcast-benchmark/
+│   └── main.go
+├── hazelcast/
+│   └── hazelcast.yaml
 ├── sql/
 │   └── init.sql
 ├── scripts/
 │   └── dev-server.ps1
 ├── compose.yaml
+├── compose.hazelcast.yml
 ├── .env.example
 ├── run-http-benchmarks.ps1
 ├── run-http-benchmarks.sh
@@ -54,11 +62,12 @@ The server exposes the following GET endpoints:
 | `/count` | Read the current value    |
 | `/reset` | Reset the counter to zero |
 
-Three storage modes are available:
+Four storage modes are available:
 
-- Memory: stores the counter in process memory with synchronization for concurrent access.
-- Disk: stores the value in a file, serializes updates with a mutex, and calls Sync() after writing.
-- PostgreSQL: stores the value in a database and increments it using an atomic UPDATE counter = counter + 1 statement.
+- **Memory:** stores the counter in process memory with synchronization for concurrent access.
+- **Disk:** stores the value in a file, serializes updates with a mutex, and calls `Sync()` after writing.
+- **PostgreSQL:** stores the value in a database and increments it using an atomic `UPDATE counter = counter + 1` statement.
+- **Hazelcast:** stores the value in the CP Subsystem using `IAtomicLong.IncrementAndGet()` for atomic, replicated updates.
 
 Run the server from the `web-counter/` directory:
 
@@ -107,6 +116,35 @@ Alternatively, provide `DATABASE_URL` in your environment and start the server m
 go run ./server -storage=postgres -addr=127.0.0.1:8080
 ```
 
+### Hazelcast setup (Lab 03)
+
+The Hazelcast cluster runs **three nodes** (`hz1`, `hz2`, `hz3`) in Docker, using Hazelcast 5.4.0 and a three-member CP Subsystem. The configuration lives in `hazelcast/hazelcast.yaml`; the Compose file is `compose.hazelcast.yml`.
+
+Start the cluster from `web-counter/`:
+
+```powershell
+docker compose -p hls-lab03 -f compose.hazelcast.yml up -d --wait
+docker compose -p hls-lab03 -f compose.hazelcast.yml ps
+```
+
+Check that the logs report three members and `CP Subsystem is initialized`:
+
+```powershell
+docker compose -p hls-lab03 -f compose.hazelcast.yml logs --tail 150
+```
+
+The Go client uses `127.0.0.1:15701` in `Unisocket` mode. Run the Hazelcast-backed HTTP server:
+
+```powershell
+go run ./server -storage=hazelcast -addr=127.0.0.1:8080
+```
+
+To stop the cluster without removing volumes:
+
+```powershell
+docker compose -p hls-lab03 -f compose.hazelcast.yml down
+```
+
 ## Client
 
 In another terminal, run:
@@ -119,7 +157,7 @@ The client resets the counter before the run, sends the specified number of requ
 
 ## HTTP benchmarks
 
-The PowerShell benchmark builds the server and client, starts the server for each selected storage mode, and runs the configured client counts. By default, it compares **memory, disk, and PostgreSQL** with 1, 2, 5, and 10 clients, each sending 10,000 requests. PostgreSQL mode uses `.env` and Docker Compose.
+The PowerShell benchmark builds the server and client, starts the server for each selected storage mode, and runs the configured client counts. For the **Lab 03 comparison**, use **memory, disk, PostgreSQL, and Hazelcast** with 10 clients × 10,000 requests each. PostgreSQL mode uses `.env` and Docker Compose; Hazelcast uses its dedicated Compose cluster. Select the backends explicitly so the run includes only the intended laboratory scenarios.
 
 **Windows (PowerShell):**
 
@@ -130,8 +168,23 @@ The PowerShell benchmark builds the server and client, starts the server for eac
 To change the workload or select backends:
 
 ```powershell
-.\run-http-benchmarks.ps1 -ClientCounts 10 -RequestsPerClient 1000 -StorageModes memory,postgres
+.\run-http-benchmarks.ps1 -ClientCounts 10 -RequestsPerClient 1000 -StorageModes memory,postgres,hazelcast
 ```
+
+For the full Lab 03 HTTP comparison:
+
+```powershell
+.\run-http-benchmarks.ps1 -StorageModes memory,disk,postgres,hazelcast -ClientCounts 10 -RequestsPerClient 10000 -Port 18080
+```
+
+The recorded Lab 03 results for 100,000 HTTP requests per backend were:
+
+| Storage    |  Time, s | Throughput, req/s | Final count | Errors |
+| ---------- | -------: | ----------------: | ----------: | -----: |
+| Memory     |   1.3157 |         76,007.32 |     100,000 |      0 |
+| Disk       | 443.5133 |            225.47 |     100,000 |      0 |
+| PostgreSQL | 242.7494 |            411.95 |     100,000 |      0 |
+| Hazelcast  |  12.6195 |          7,924.22 |     100,000 |      0 |
 
 If script execution is blocked by PowerShell policy, use:
 
@@ -151,9 +204,9 @@ Optional overrides:
 PORT=8081 REQUESTS_PER_CLIENT=100 bash ./run-http-benchmarks.sh
 ```
 
-**Note:** The Bash script currently benchmarks **memory and disk only**; the PostgreSQL backend is included in the PowerShell script.
+**Note:** The Bash script currently benchmarks **memory and disk only**; use the PowerShell script for PostgreSQL and Hazelcast.
 
-HTTP benchmark runs produce per-scenario logs and a summary CSV in a timestamped directory under `results/benchmarks/`. Do not leave another server running on the selected HTTP port. Disk and PostgreSQL benchmarks can take substantially longer than memory benchmarks because each successful update must be persisted.
+HTTP benchmark runs produce per-scenario logs and a summary CSV in a timestamped directory under `results/benchmarks/`. Do not leave another server running on the selected HTTP port. Disk and PostgreSQL benchmarks can take substantially longer than memory benchmarks because their write paths involve persistent storage. Hazelcast CP operations require coordination across the cluster.
 
 ## PostgreSQL concurrency benchmarks
 
@@ -208,6 +261,39 @@ For a specific workload:
 
 Results are written to CSV files under `pg-benchmark/results/`. The sharded strategy records the number of shards in its `shards` column; that column is empty for strategies that do not use sharding. A high retry count can substantially reduce throughput even when all logical increments succeed.
 
+## Hazelcast concurrency benchmarks (Lab 03)
+
+The standalone `hazelcast-benchmark/` program compares four strategies for concurrent increments of one counter:
+
+| Strategy      | Operation                             | Concurrency behavior                                |
+| ------------- | ------------------------------------- | --------------------------------------------------- |
+| `lost`        | `IMap.Get()` followed by `IMap.Set()` | Unprotected read–modify–write; updates can be lost. |
+| `pessimistic` | `IMap.Lock()` / `Unlock()`            | Serializes updates using a key lock.                |
+| `optimistic`  | `IMap.ReplaceIfSame()`                | Retries when another client changes the value.      |
+| `atomic`      | CP `IAtomicLong.IncrementAndGet()`    | Atomic operation coordinated by the CP Subsystem.   |
+
+With the Hazelcast cluster running, execute the four scenarios from `web-counter/`:
+
+```powershell
+go run ./hazelcast-benchmark -strategy=lost -clients=10 -requests=10000
+go run ./hazelcast-benchmark -strategy=pessimistic -clients=10 -requests=10000
+go run ./hazelcast-benchmark -strategy=optimistic -clients=10 -requests=10000
+go run ./hazelcast-benchmark -strategy=atomic -clients=10 -requests=10000
+```
+
+The recorded results were:
+
+| Strategy      | Expected |  Actual |  Time, s | Throughput, ops/s | Retries |
+| ------------- | -------: | ------: | -------: | ----------------: | ------: |
+| `lost`        |  100,000 |  17,259 |  15.5313 |          6,438.60 |       0 |
+| `pessimistic` |  100,000 | 100,000 | 212.5777 |            470.42 |       0 |
+| `optimistic`  |  100,000 | 100,000 |  79.5615 |          1,256.89 | 413,830 |
+| `atomic`      |  100,000 | 100,000 |  10.3175 |          9,692.30 |       0 |
+
+The `lost` throughput counts **attempted** operations, not retained increments. `atomic` reports no application-level retries, but this does not measure internal CP/Raft processing.
+
+A separate scaling experiment kept the total at 100,000 `IAtomicLong` increments while increasing concurrency from 1 to 160 goroutines. Throughput rose from **1,412.21** to **66,998.62 ops/s**, with diminishing gains beyond 80 goroutines. A one-node failure check also confirmed continued HTTP reads and increments with two of three CP members available; this does not prove behavior after loss of quorum.
+
 ## Tests
 
 Run the Go tests:
@@ -237,7 +323,8 @@ Run the client while the profile is being collected. The memory-mode workload ma
 
 ## Laboratory reports
 
-The shared implementation is used by two laboratory works:
+The shared implementation is used by three laboratory works:
 
 - [Lab 01](../lab01/) — concurrent HTTP requests, memory and disk storage, throughput, and CPU profiling.
 - [Lab 02](../lab02/) — PostgreSQL concurrency strategies, HTTP storage comparison, latency, and sharded counters.
+- [Lab 03](../lab03/) — Hazelcast `IMap` synchronization strategies, CP `IAtomicLong`, HTTP integration, and scaling.
