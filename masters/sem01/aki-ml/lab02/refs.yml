@@ -1,0 +1,39 @@
+sklearn-tree:
+  type: Web
+  title: 'DecisionTreeClassifier'
+  author: 'scikit-learn developers'
+  url:
+    value: https://scikit-learn.org/stable/modules/generated/sklearn.tree.DecisionTreeClassifier.html
+    date: 2026-09-29
+
+sklearn-rf:
+  type: Web
+  title: 'RandomForestClassifier'
+  author: 'scikit-learn developers'
+  url:
+    value: https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.RandomForestClassifier.html
+    date: 2026-09-29
+
+unsw-nb15:
+  type: Web
+  title: 'UNSW-NB15'
+  author: 'dhoogla'
+  url:
+    value: https://www.kaggle.com/datasets/dhoogla/unswnb15
+    date: 2026-09-29
+
+nsl-kdd:
+  type: Web
+  title: 'NSL-KDD'
+  author: 'hassan06'
+  url:
+    value: https://www.kaggle.com/datasets/hassan06/nslkdd
+    date: 2026-09-29
+
+malicious-url:
+  type: Web
+  title: 'StreminiAI: Malicious URL Detection Dataset'
+  author: 'vishwajeetadkine'
+  url:
+    value: https://www.kaggle.com/datasets/vishwajeetadkine/streminiai
+    date: 2026-09-29
