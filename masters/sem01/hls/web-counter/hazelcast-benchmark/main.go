@@ -21,7 +21,7 @@ func main() {
 	strategy := flag.String(
 		"strategy",
 		"lost",
-		"Increment strategy: lost, pessimistic, optimistic",
+		"Increment strategy: lost, pessimistic, optimistic, atomic",
 	)
 
 	flag.Parse()
@@ -43,36 +43,77 @@ func main() {
 	}
 	defer client.Shutdown(ctx)
 
-	counterMap, err := client.GetMap(ctx, "hls-counter-benchmark")
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	if err := counterMap.Set(ctx, counterKey, int64(0)); err != nil {
-		log.Fatal(err)
-	}
-
-	var increment func(context.Context, *hazelcast.Map) error
 	var retries atomic.Int64
 
-	switch *strategy {
-	case "lost":
-			increment = incWithoutLock
-	
-	case "pessimistic":
-		increment = incWithPessimisticLock
+	var increment func(context.Context) error
+	var readCounter func(context.Context) (int64, error)
 
-	case "optimistic":
-		increment = func(ctx context.Context, counterMap *hazelcast.Map) error {
-			return incWithOptimisticLock(ctx, counterMap, &retries)
+	if *strategy == "atomic" {
+		counter, err := client.CPSubsystem().GetAtomicLong(
+			ctx,
+			"hls-counter-atomic",
+		)
+		if err != nil {
+			log.Fatal(err)
 		}
 
-	default:
-		log.Fatal("unknown strategy: %w", *strategy)
+		if err := counter.Set(ctx, 0); err != nil {
+			log.Fatal(err)
+		}
+
+		increment = func(ctx context.Context) error {
+			_, err := counter.IncrementAndGet(ctx)
+			return err
+		}
+
+		readCounter = counter.Get
+	} else {
+		counterMap, err := client.GetMap(ctx, "hls-counter-benchmark")
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		if err := counterMap.Set(ctx, counterKey, int64(0)); err != nil {
+			log.Fatal(err)
+		}
+
+		readCounter = func(ctx context.Context) (int64, error) {
+			value, err := counterMap.Get(ctx, counterKey)
+			if err != nil {
+				return 0, err
+			}
+
+			counter, ok := value.(int64)
+			if !ok {
+				return 0, fmt.Errorf("unexpected counter type: %T", value)
+			}
+
+			return counter, nil
+		}
+
+		switch *strategy {
+		case "lost":
+			increment = func(ctx context.Context) error {
+				return incWithoutLock(ctx, counterMap)
+			}
+
+		case "pessimistic":
+			increment = func(ctx context.Context) error {
+				return incWithPessimisticLock(ctx, counterMap)
+			}
+
+		case "optimistic":
+			increment = func(ctx context.Context) error {
+				return incWithOptimisticLock(ctx, counterMap, &retries)
+			}
+
+		default:
+			log.Fatalf("unknown strategy: %s", *strategy)
+		}
 	}
 
 	var wg sync.WaitGroup
-	
+
 	start := make(chan struct{})
 	errors := make(chan error, *clients)
 
@@ -84,7 +125,7 @@ func main() {
 			<-start
 
 			for range *requests {
-				if err := increment(ctx, counterMap); err != nil {
+				if err := increment(ctx); err != nil {
 					errors <- err
 					return
 				}
@@ -103,27 +144,22 @@ func main() {
 		log.Fatal(err)
 	}
 
-	value, err := counterMap.Get(ctx, counterKey)
+	actual, err := readCounter(ctx)
 	if err != nil {
 		log.Fatal(err)
-	}
-
-	actual, ok := value.(int64)
-	if !ok {
-		log.Fatalf("unexpected result type: %T", value)
 	}
 
 	expected := int64(*clients) * int64(*requests)
 	throughput := float64(expected) / elapsed.Seconds()
 
-	fmt.Printf("Expected: 	%d\n", expected)
-	fmt.Printf("Actual:		%d\n", actual)
-	fmt.Printf("Lost: 		%d\n", expected-actual)
-	fmt.Printf("Elapsed: 	%.4f s\n", elapsed.Seconds())
+	fmt.Printf("Strategy:   %s\n", *strategy)
+	fmt.Printf("Expected:   %d\n", expected)
+	fmt.Printf("Actual:     %d\n", actual)
+	fmt.Printf("Lost:       %d\n", expected-actual)
+	fmt.Printf("Elapsed:    %.4f s\n", elapsed.Seconds())
 	fmt.Printf("Throughput: %.2f ops/s\n", throughput)
 	fmt.Printf("Retries:    %d\n", retries.Load())
 }
-
 
 func incWithoutLock(
 	ctx context.Context,
@@ -141,7 +177,6 @@ func incWithoutLock(
 
 	return counterMap.Set(ctx, counterKey, counter+1)
 }
-
 
 func incWithPessimisticLock(
 	ctx context.Context,
@@ -175,7 +210,6 @@ func incWithPessimisticLock(
 
 	return nil
 }
-
 
 func incWithOptimisticLock(
 	ctx context.Context,
