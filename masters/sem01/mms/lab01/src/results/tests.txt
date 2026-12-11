@@ -1,0 +1,11 @@
+test_invalid_amount_does_not_change_balance (test_atm.ATMTests.test_invalid_amount_does_not_change_balance) ... ok
+test_not_enough_money (test_atm.ATMTests.test_not_enough_money) ... ok
+test_pin_retry_then_success (test_atm.ATMTests.test_pin_retry_then_success) ... ok
+test_successful_withdrawal_and_balance (test_atm.ATMTests.test_successful_withdrawal_and_balance) ... ok
+test_unsupported_card (test_atm.ATMTests.test_unsupported_card) ... ok
+test_wrong_pin_blocks_card (test_atm.ATMTests.test_wrong_pin_blocks_card) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.000s
+
+OK

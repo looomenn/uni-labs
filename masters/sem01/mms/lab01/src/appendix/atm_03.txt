@@ -1,0 +1,31 @@
+            raw_pin = input_fn("[a2] Введіть числовий код: ").strip()
+            try:
+                pin = int(raw_pin)
+            except ValueError:
+                pin = None
+            if pin in self.supported_cards[card_type]:
+                authenticated = True
+                output_fn("[a3] Код правильний.")
+                break
+            if attempt < self.max_pin_attempts:
+                output_fn(
+                    f"[a11] Код неправильний. "
+                    f"Повторіть ({attempt}/{self.max_pin_attempts})."
+                )
+
+        if not authenticated:
+            output_fn("[a12] Код неправильний. Картку заблоковано.")
+            return
+
+        while True:
+            # a4 — меню
+            output_fn("[a4] Меню: 1 — стан рахунку; 2 — зняття грошей; 3 — вихід.")
+            action = input_fn("Оберіть операцію: ").strip()
+
+            if action == "1":
+                # a5 — показати баланс та повернутися в меню.
+                output_fn(f"[a5] Залишок: {format_hryvnias(self.balance_kopiykas)}")
+            elif action == "2":
+                # a6 — введення суми у цілих гривнях (без копійок).
+                raw_amount = input_fn("[a6] Сума зняття (ціле число гривень): ").strip()
+                try:

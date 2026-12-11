@@ -1,0 +1,31 @@
+"""ЛР №1, завдання 1.1.3: консольна імітаційна модель банкомата.
+
+Проміжні стани відповідають a0...a13 зі схеми лабораторної роботи.
+Гроші зберігаємо в копійках (int) — без помилок обчислень float.
+
+Запуск: python src/atm.py
+Тестові картки: тип 1 / код 1234; тип 2 / код 2468.
+"""
+
+import random
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+
+InputFunction = Callable[[str], str]
+OutputFunction = Callable[[str], None]
+SUPPORTED_CARDS = {1: frozenset({1234, 4321}), 2: frozenset({2468})}
+MAX_PIN_ATTEMPTS = 3
+
+
+def format_hryvnias(amount_kopiykas: int) -> str:
+    """Представлення суми цілими гривнями та копійками."""
+    return f"{amount_kopiykas // 100},{amount_kopiykas % 100:02d} грн"
+
+
+@dataclass
+class ATM:
+    balance_kopiykas: int
+    supported_cards: dict[int, frozenset[int]] = field(
+        default_factory=lambda: SUPPORTED_CARDS.copy()
+    )

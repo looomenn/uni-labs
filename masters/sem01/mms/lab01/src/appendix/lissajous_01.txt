@@ -1,0 +1,31 @@
+"""ЛР №1, завдання 1.1.1: фігури Лісажу 1-го і 2-го рангів.
+
+Запуск: python src/lissajous.py
+Запускати з кореневого каталогу проєкту.
+"""
+
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+
+FIGURES_DIRECTORY = Path(__file__).resolve().parent.parent / "fig"
+FIGURES_DIRECTORY.mkdir(parents=True, exist_ok=True)
+
+
+def lissajous(
+    time: np.ndarray,
+    omega_x: float,
+    omega_y: float,
+    phase_difference: float = 0.0,
+) -> tuple[np.ndarray, np.ndarray]:
+    """x=cos(ω_x t + Δφ), y=cos(ω_y t); одиничні амплітуди."""
+    return (
+        np.cos(omega_x * time + phase_difference),
+        np.cos(omega_y * time),
+    )
+
+
+def draw_rank(rank: int, filename: str) -> None:
+    """Порівнює форму кривої за шістьма різницями фаз."""

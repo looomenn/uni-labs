@@ -1,0 +1,7 @@
+    initial_balance = random.randint(50_000, 150_000)
+    atm = ATM(balance_kopiykas=initial_balance)
+    atm.run()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,31 @@
+    axes[1].axvline(0, color="0.5", linewidth=0.8)
+    axes[1].grid(alpha=0.20)
+    figure.suptitle("Годограф Михайлова для варіанта №1", fontsize=14)
+    figure.savefig(FIGURES_DIRECTORY / "mikhailov_hodograph.png", dpi=180)
+    plt.close(figure)
+
+
+def draw_argument() -> float:
+    # Щільна лінійна сітка дозволяє безпечно розгортати фазу поблизу ω=0.
+    omega = np.linspace(0.0, 100.0, 150001)
+    phase = np.unwrap(np.angle(characteristic_polynomial(omega)))
+    phase_degrees = np.degrees(phase)
+    figure, axis = plt.subplots(figsize=(9.0, 4.8), constrained_layout=True)
+    axis.plot(omega, phase_degrees, linewidth=1.9, label="Δarg D(iω)")
+    axis.axhline(-90, linestyle="--", color="0.4", label="Границя −90°")
+    axis.set(xlabel="ω", ylabel="Розгорнутий аргумент, градуси")
+    axis.set_xscale("symlog", linthresh=1.0)
+    axis.set_xlim(0, 100)
+    axis.set_ylim(-175, 40)
+    axis.grid(alpha=0.2)
+    axis.set_title("Фактичний приріст аргументу (потрібно +630°)")
+    axis.legend(loc="upper right")
+    figure.savefig(FIGURES_DIRECTORY / "mikhailov_argument.png", dpi=180)
+    plt.close(figure)
+    return float(phase_degrees[-1])
+
+
+def main() -> None:
+    draw_hodograph()
+    numerical_phase = draw_argument()
+    # Контрольна перевірка коренів полінома, не заміна критерію Михайлова.

@@ -1,0 +1,29 @@
+    ]
+    figure, axes = plt.subplots(1, 2, figsize=(10.6, 4.8), constrained_layout=True)
+
+    for axis, duration, title in zip(axes, durations, titles):
+        time = np.linspace(0, duration, 120000 if duration > 100 else 4000)
+        x_value, y_value = lissajous(time, frequency_ratio, 1.0)
+        axis.plot(x_value, y_value, linewidth=0.65 if duration > 100 else 1.7)
+        axis.set(xlim=(-1.08, 1.08), ylim=(-1.08, 1.08), xlabel="x(t)", ylabel="y(t)")
+        axis.set_aspect("equal", adjustable="box")
+        axis.set_title(title, fontsize=11)
+        axis.grid(alpha=0.16)
+
+    figure.suptitle(f"Близькі частоти: ω₁/ω₂ = {frequency_ratio:.6f}", fontsize=14)
+    figure.savefig(FIGURES_DIRECTORY / "lissajous_near_equal.png", dpi=180)
+    plt.close(figure)
+
+
+def main() -> None:
+    draw_rank(1, "lissajous_rank1.png")
+    draw_rank(2, "lissajous_rank2.png")
+    draw_near_equal_frequencies()
+    print(
+        "Збережено: lissajous_rank1.png, lissajous_rank2.png, "
+        "lissajous_near_equal.png"
+    )
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,17 @@
+        record_case("2. Непідтримуваний тип картки", "9"),
+        record_case(
+            "3. Три неправильні коди — блокування",
+            "1",
+            "0000",
+            "1111",
+            "2222",
+        ),
+        record_case("4. Повторна спроба вводу коду", "2", "0000", "2468", "3"),
+    ]
+    log = "\n\n".join(demonstrations) + "\n"
+    (RESULTS_DIRECTORY / "atm_demonstration.txt").write_text(log, encoding="utf-8")
+    print(log)
+
+
+if __name__ == "__main__":
+    main()

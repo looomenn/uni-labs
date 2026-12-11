@@ -1,0 +1,31 @@
+"""Автоматичні тести для перевірки переходів моделі банкомата."""
+import unittest
+
+from atm import ATM
+
+
+def simulate(*responses: str, initial_balance: int = 100_050) -> tuple[ATM, str]:
+    """Виконує сеанс із наперед заданими відповідями користувача."""
+    responses_iterator = iter(responses)
+    messages: list[str] = []
+
+    def input_script(prompt: str) -> str:
+        value = next(responses_iterator)
+        messages.append(f"{prompt}{value}")
+        return value
+
+    atm = ATM(balance_kopiykas=initial_balance)
+    atm.run(input_fn=input_script, output_fn=messages.append)
+    return atm, "\n".join(messages)
+
+
+class ATMTests(unittest.TestCase):
+    def test_successful_withdrawal_and_balance(self) -> None:
+        atm, log = simulate("1", "1234", "1", "2", "50", "1", "3")
+        self.assertEqual(atm.balance_kopiykas, 95_050)
+        self.assertIn("[a5] Залишок: 1000,50 грн", log)
+        self.assertIn("[a8] Видано: 50,00 грн", log)
+        self.assertIn("[a5] Залишок: 950,50 грн", log)
+        self.assertIn("[a10]", log)
+
+    def test_not_enough_money(self) -> None:

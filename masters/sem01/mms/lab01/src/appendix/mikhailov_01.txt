@@ -1,0 +1,31 @@
+"""ЛР №1, завдання 1.1.2: критерій Михайлова, індивідуальний варіант №1.
+
+D(p) = p⁷ + 5p⁶ + 7p³ + p + 1.
+Запуск: python src/mikhailov.py
+"""
+
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+
+FIGURES_DIRECTORY = Path(__file__).resolve().parent.parent / "fig"
+RESULTS_DIRECTORY = Path(__file__).resolve().parent.parent / "results"
+FIGURES_DIRECTORY.mkdir(parents=True, exist_ok=True)
+RESULTS_DIRECTORY.mkdir(parents=True, exist_ok=True)
+
+ORDER = 7
+COEFFICIENTS = np.array([1, 5, 0, 0, 7, 0, 1, 1], dtype=float)
+
+
+def characteristic_polynomial(omega: np.ndarray) -> np.ndarray:
+    """D(iω). Реальна та уявна частини розкладено аналітично."""
+    real_part = 1.0 - 5.0 * omega**6
+    imaginary_part = omega - 7.0 * omega**3 - omega**7
+    return real_part + 1j * imaginary_part
+
+
+def draw_hodograph() -> None:
+    omega = np.linspace(0, 1.5, 6000)
+    values = characteristic_polynomial(omega)

@@ -1,0 +1,31 @@
+"""Створює відтворювані протоколи роботи ATM для звіту."""
+from pathlib import Path
+
+from atm import ATM
+
+
+RESULTS_DIRECTORY = Path(__file__).resolve().parent.parent / "results"
+RESULTS_DIRECTORY.mkdir(parents=True, exist_ok=True)
+
+
+def record_case(title: str, *responses: str) -> str:
+    answers = iter(responses)
+    lines = [title, "=" * len(title)]
+
+    def scripted_input(prompt: str) -> str:
+        response = next(answers)
+        lines.append(f"{prompt}{response}")
+        return response
+
+    model = ATM(balance_kopiykas=100_050)
+    model.run(input_fn=scripted_input, output_fn=lines.append)
+    lines.append(f"Підсумковий баланс: {model.balance_kopiykas} коп.")
+    return "\n".join(lines)
+
+
+def main() -> None:
+    demonstrations = [
+        record_case(
+            "1. Успішне зняття, перегляд балансу, недостатньо коштів",
+            "1", "1234", "1", "2", "50", "1", "2", "2000", "3",
+        ),

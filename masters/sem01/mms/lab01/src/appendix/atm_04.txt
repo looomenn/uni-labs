@@ -1,0 +1,31 @@
+                    amount_hryvnias = int(raw_amount)
+                except ValueError:
+                    output_fn("[a6] Помилка: введіть цілу кількість гривень.")
+                    continue
+                if amount_hryvnias <= 0:
+                    output_fn("[a6] Сума має бути додатною.")
+                    continue
+
+                withdrawal_kopiykas = amount_hryvnias * 100
+                # a7 — перевірка достатності грошей на рахунку.
+                if withdrawal_kopiykas > self.balance_kopiykas:
+                    # a9 — бракує коштів.
+                    output_fn("[a9] Недостатньо грошей на рахунку.")
+                    continue
+                # a8 — видача коштів і коригування залишку.
+                self.balance_kopiykas -= withdrawal_kopiykas
+                output_fn(
+                    f"[a8] Видано: {format_hryvnias(withdrawal_kopiykas)}. "
+                    f"Залишок: {format_hryvnias(self.balance_kopiykas)}"
+                )
+            elif action == "3":
+                # a10 — завершення обслуговування.
+                output_fn("[a10] Дякуємо за використання банкомата!")
+                return
+            else:
+                output_fn("[a4] Невідома операція. Повторіть вибір.")
+
+
+def main() -> None:
+    # a0: до запуску обслуговування рахунок набуває випадкового значення
+    # у діапазоні [500,00; 1500,00] грн із цілими копійками.

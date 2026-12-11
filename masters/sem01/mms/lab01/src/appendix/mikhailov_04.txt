@@ -1,0 +1,23 @@
+    roots = np.roots(COEFFICIENTS)
+    roots_with_positive_real_part = int(np.count_nonzero(roots.real > 1e-9))
+    text = (
+        "ЛР1, варіант №1 — критерій Михайлова\n"
+        "D(p) = p^7 + 5p^6 + 7p^3 + p + 1\n"
+        "X(ω) = 1 − 5ω^6; Y(ω) = ω − 7ω^3 − ω^7\n"
+        f"Порядок системи: n = {ORDER}\n"
+        "Необхідна ознака: нульові коефіцієнти при p^5, p^4, p^2.\n"
+        "Вимога критерію: Δarg D(iω) = +630° (+7π/2).\n"
+        f"Чисельна зміна аргументу на [0, 100]: {numerical_phase:.3f}°.\n"
+        "Гранична зміна аргументу при ω → ∞: −90° (−π/2).\n"
+        f"Коренів із Re(p)>0 (додаткова перевірка): {roots_with_positive_real_part}.\n"
+        "Висновок: система нестійка.\n"
+    )
+    (RESULTS_DIRECTORY / "mikhailov_summary.txt").write_text(text, encoding="utf-8")
+    print(text)
+    print("Корені D(p) (додаткова перевірка):")
+    for root in np.sort_complex(roots):
+        print(f"  {root.real:+.6f} {root.imag:+.6f}j")
+
+
+if __name__ == "__main__":
+    main()

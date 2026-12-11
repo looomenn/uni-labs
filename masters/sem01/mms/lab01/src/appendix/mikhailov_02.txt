@@ -1,0 +1,31 @@
+    figure, axes = plt.subplots(1, 2, figsize=(11.0, 4.7), constrained_layout=True)
+
+    axes[0].plot(values.real, values.imag, linewidth=1.8)
+    axes[0].scatter([1], [0], marker="o", s=35, zorder=4)
+    axes[0].annotate("ω = 0", xy=(1, 0), xytext=(6, 8), textcoords="offset points")
+    axes[0].set_title("Годограф, 0 ≤ ω ≤ 1.5")
+    axes[0].set_xlabel("Re D(iω)")
+    axes[0].set_ylabel("Im D(iω)")
+    axes[0].axhline(0, color="0.5", linewidth=0.8)
+    axes[0].axvline(0, color="0.5", linewidth=0.8)
+    axes[0].grid(alpha=0.20)
+
+    # Збільшення області біля початку: легше побачити початковий рух.
+    near_omega = np.linspace(0, 0.85, 2500)
+    near_values = characteristic_polynomial(near_omega)
+    axes[1].plot(near_values.real, near_values.imag, linewidth=1.9)
+    for value in (0.0, 0.25, 0.45, 0.75):
+        point = characteristic_polynomial(np.array([value]))[0]
+        axes[1].scatter([point.real], [point.imag], s=26, zorder=3)
+        offsets = {0.0: (-12, -22), 0.25: (-55, 8), 0.45: (-40, -19), 0.75: (9, -5)}
+        axes[1].annotate(
+            f"ω={value:g}",
+            (point.real, point.imag),
+            xytext=offsets[value],
+            textcoords="offset points",
+            fontsize=8,
+        )
+    axes[1].set_title("Поведінка біля початку координат")
+    axes[1].set_xlabel("Re D(iω)")
+    axes[1].set_ylabel("Im D(iω)")
+    axes[1].axhline(0, color="0.5", linewidth=0.8)

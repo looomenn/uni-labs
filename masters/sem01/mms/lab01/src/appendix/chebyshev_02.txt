@@ -1,0 +1,14 @@
+    axis.grid(alpha=0.2)
+    axis.legend()
+    figure.savefig(FIGURES_DIRECTORY / "chebyshev_t5.png", dpi=180)
+    plt.close(figure)
+
+    print(f"T₅(x) = 16x⁵ − 20x³ + 5x; max|SciPy − формула| = {difference:.3e}")
+    print(
+        f"Діапазон T₅(x) на [-1,1]: "
+        f"[{polynomial_value.min():.6f}, {polynomial_value.max():.6f}]"
+    )
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,13 @@
+order	7
+required phase change, deg	630
+phase change on [0, 100], deg	-92.862
+limit phase change, deg	-90
+roots with re > 0	4
+roots
+	-4.941725 +0.000000j
+	-1.237167 +0.000000j
+	-0.439307 +0.000000j
+	+0.199467 -0.565523j
+	+0.199467 +0.565523j
+	+0.609633 -0.814697j
+	+0.609633 +0.814697j

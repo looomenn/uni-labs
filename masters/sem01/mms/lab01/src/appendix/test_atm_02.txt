@@ -1,0 +1,30 @@
+        atm, log = simulate("1", "1234", "2", "2000", "3")
+        self.assertIn("[a9]", log)
+        self.assertEqual(atm.balance_kopiykas, 100_050)
+
+    def test_unsupported_card(self) -> None:
+        atm, log = simulate("9")
+        self.assertIn("[a13]", log)
+        self.assertEqual(atm.balance_kopiykas, 100_050)
+
+    def test_wrong_pin_blocks_card(self) -> None:
+        atm, log = simulate("1", "0000", "1111", "2222")
+        self.assertEqual(log.count("[a11]"), 2)
+        self.assertIn("[a12]", log)
+        self.assertEqual(atm.balance_kopiykas, 100_050)
+
+    def test_pin_retry_then_success(self) -> None:
+        atm, log = simulate("1", "0000", "1234", "3")
+        self.assertIn("[a11]", log)
+        self.assertIn("[a3] Код правильний", log)
+        self.assertIn("[a10]", log)
+
+    def test_invalid_amount_does_not_change_balance(self) -> None:
+        atm, log = simulate("1", "1234", "2", "-10", "2", "abc", "3")
+        self.assertIn("[a6] Сума має бути додатною", log)
+        self.assertIn("[a6] Помилка", log)
+        self.assertEqual(atm.balance_kopiykas, 100_050)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

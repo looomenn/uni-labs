@@ -1,0 +1,31 @@
+    phases = [0, np.pi / 6, np.pi / 4, np.pi / 2, 3 * np.pi / 4, np.pi]
+    phase_titles = ["0", "π/6", "π/4", "π/2", "3π/4", "π"]
+    time = np.linspace(0, 2 * np.pi, 2800)
+
+    figure, axes = plt.subplots(2, 3, figsize=(10.2, 6.8), constrained_layout=True)
+    for axis, phase, phase_title in zip(axes.flat, phases, phase_titles):
+        x_value, y_value = lissajous(time, float(rank), 1.0, phase)
+        axis.plot(x_value, y_value, linewidth=1.8)
+        axis.set_title(f"Δφ = {phase_title}")
+        axis.set_xlim(-1.1, 1.1)
+        axis.set_ylim(-1.1, 1.1)
+        axis.set_aspect("equal", adjustable="box")
+        axis.set_xlabel("x(t)")
+        axis.set_ylabel("y(t)")
+        axis.grid(alpha=0.18)
+
+    figure.suptitle(f"Фігури Лісажу, ω₁/ω₂ = {rank}", fontsize=15)
+    figure.savefig(FIGURES_DIRECTORY / filename, dpi=180)
+    plt.close(figure)
+
+
+def draw_near_equal_frequencies() -> None:
+    """Показує різницю між коротким і тривалим спостереженням.
+
+    ω₁ / ω₂ = 1 + √2/100 ≈ 1.014142 — ірраціональне число.
+    """
+    frequency_ratio = 1 + np.sqrt(2) / 100
+    durations = [4 * np.pi, 200 * np.pi]
+    titles = [
+        "Коротке спостереження: 2 періоди",
+        "Тривале спостереження: 100 періодів",
