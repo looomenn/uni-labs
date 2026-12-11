@@ -1,0 +1,23 @@
+sklearn-nb:
+  type: web
+  title: Naive Bayes
+  author:
+    - name: scikit-learn developers
+  parent:
+    type: web
+    title: scikit-learn User Guide
+  url:
+    value: https://scikit-learn.org/stable/modules/naive_bayes.html
+    date: 2026-10-31
+
+sms-spam:
+  type: web
+  title: SMS Spam Collection Dataset
+  author:
+    - name: UCI Machine Learning
+  parent:
+    type: web
+    title: Kaggle
+  url:
+    value: https://www.kaggle.com/datasets/uciml/sms-spam-collection-dataset
+    date: 2026-10-31
