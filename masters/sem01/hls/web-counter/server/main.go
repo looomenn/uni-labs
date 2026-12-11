@@ -9,6 +9,8 @@ import (
 	"net/http"
 	_ "net/http/pprof"
 	"os"
+
+	"github.com/hazelcast/hazelcast-go-client"
 )
 
 // fmt: for formatiing strings and printing to the console
@@ -67,6 +69,30 @@ func main(){
 
 		counter = NewPostgresCounter(database)
 	
+	case "hazelcast":
+		ctx := context.Background()
+
+		config := hazelcast.Config{}
+		config.Cluster.Name = "hls-lab03"
+		config.Cluster.Network.SetAddresses("127.0.0.1:15701")
+		config.Cluster.Unisocket = true
+
+		hazelcastClient, err := hazelcast.StartNewClientWithConfig(ctx, config)
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer hazelcastClient.Shutdown(ctx)
+
+		atomicCounter, err := hazelcastClient.CPSubsystem().GetAtomicLong(
+			ctx,
+			"web-counter",
+		)
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		counter = NewHazelcastCounter(atomicCounter)
+
 	default:
 		log.Fatalf("Uknown storage type: %s", *storage)
 	}

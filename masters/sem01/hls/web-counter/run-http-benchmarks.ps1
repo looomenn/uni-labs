@@ -7,8 +7,13 @@ param(
     [ValidateRange(1024, 65535)]
     [int]$Port = 8080,
 
-    [ValidateSet('memory', 'disk', 'postgres')]
-    [string[]]$StorageModes = @('memory', 'disk', 'postgres'),
+    [ValidateSet('memory', 'disk', 'postgres', 'hazelcast')]
+    [string[]]$StorageModes = @(
+        'memory',
+        'disk',
+        'postgres',
+        'hazelcast'
+    ),
 
     [int[]]$ClientCounts = @(1, 2, 5, 10)
 )
@@ -57,6 +62,16 @@ try {
     Write-Host "Results: $results"
 
     foreach ($mode in $StorageModes) {
+
+        if ($StorageModes -contains "hazelcast") {
+            docker compose -p hls-lab03 `
+                -f compose.hazelcast.yml up -d --wait
+
+            if ($LASTEXITCODE -ne 0) {
+                throw "Failed to start Hazelcast cluster"
+            }
+        }
+
         if ($mode -eq 'postgres') {
             $envFile = Join-Path $PSScriptRoot '.env'
             if (-not (Test-Path $envFile)) {
