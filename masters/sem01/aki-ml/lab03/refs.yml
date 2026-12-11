@@ -1,0 +1,21 @@
+sklearn-svm:
+  type: web
+  title: Support Vector Machines
+  author:
+    - name: scikit-learn developers
+  url:
+    value: https://scikit-learn.org/stable/modules/svm.html
+    date: 2026-10-31
+  parent:
+    type: web
+    title: scikit-learn User Guide
+
+clamp-kaggle:
+  type: web
+  title: 'Classification of Malwares (ClaMP)'
+  author: Shahane, Saurabh
+  publisher: Kaggle
+  date: 2021
+  url:
+    value: https://www.kaggle.com/datasets/saurabhshahane/classification-of-malwares
+    date: 2026-10-31
