@@ -1,0 +1,60 @@
+clamp:
+  type: misc
+  title: Classification of Malwares (ClaMP)
+  author:
+    - Kumar, Ajit
+  parent:
+    type: web
+    title: Kaggle
+  date: 2020
+  url:
+    value: https://www.kaggle.com/datasets/saurabhshahane/classification-of-malwares
+    date: 2026-12-04
+
+sklearn-clustering:
+  type: web
+  title: Clustering
+  author:
+    - name: scikit-learn developers
+  parent:
+    type: web
+    title: scikit-learn User Guide
+  url:
+    value: https://scikit-learn.org/stable/modules/clustering.html
+    date: 2026-12-04
+
+sklearn-dbscan:
+  type: web
+  title: sklearn.cluster.DBSCAN
+  author:
+    - name: scikit-learn developers
+  parent:
+    type: web
+    title: scikit-learn API Reference
+  url:
+    value: https://scikit-learn.org/stable/modules/generated/sklearn.cluster.DBSCAN.html
+    date: 2026-12-04
+
+sklearn-cv:
+  type: web
+  title: 'Cross-validation: evaluating estimator performance'
+  author:
+    - name: scikit-learn developers
+  parent:
+    type: web
+    title: scikit-learn User Guide
+  url:
+    value: https://scikit-learn.org/stable/modules/cross_validation.html
+    date: 2026-12-04
+
+scipy-binomtest:
+  type: web
+  title: scipy.stats.binomtest
+  author:
+    - name: SciPy developers
+  parent:
+    type: web
+    title: SciPy API Reference
+  url:
+    value: https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.binomtest.html
+    date: 2026-12-04
