@@ -1,0 +1,42 @@
+sdi-global:
+  type: web
+  title: Global SDI. Sustainable Development Modeling 2023
+  author:
+    - name: Світовий центр даних з геоінформатики та сталого розвитку
+  parent:
+    type: web
+    title: Веб-сервіс «Sustainable Development Index»
+  url:
+    value: http://sdi.wdc.org.ua/global
+    date: 2026-12-11
+
+sd2019-p1:
+  type: book
+  title: >-
+    Аналіз сталого розвитку - глобальний і регіональний контексти.
+    Ч. 1. Глобальний аналіз якості і безпеки життя (2019)
+  author:
+    - Згуровський, М. З.
+  publisher:
+    name: КПІ ім. Ігоря Сікорського
+    location: Київ
+  date: 2019
+  page-total: 216
+  url:
+    value: http://wdc.org.ua/sites/default/files/SD2019-P1-FULL-UA.pdf
+    date: 2026-12-11
+
+sid-sdi:
+  type: book
+  title: >-
+    Сталий інноваційний розвиток. Сталий інноваційний розвиток. Аналіз, моделювання і прогнозування розвитку суспільства. Візуалізація показників сталого розвитку
+  author:
+    - Джигирей І. М.
+  publisher:
+    name: КПІ ім. Ігоря Сікорського
+    location: Київ
+  date: 2022
+  page-total: 28
+  url:
+    value: https://ela.kpi.ua/items/504a0fea-5370-4b47-ac65-ffc09d074634
+    date: 2026-12-11
