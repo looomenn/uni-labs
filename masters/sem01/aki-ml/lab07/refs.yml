@@ -1,0 +1,24 @@
+fashion-mnist:
+  type: web
+  title: 'Fashion MNIST: an MNIST-like dataset of 70 000 fashion products'
+  author:
+    - name: Zalando Research
+  parent:
+    type: web
+    title: Kaggle
+  date: 2017
+  url:
+    value: https://www.kaggle.com/datasets/zalando-research/fashionmnist
+    date: 2026-12-04
+
+sklearn-neighbors:
+  type: web
+  title: Nearest Neighbors
+  author:
+    - name: scikit-learn developers
+  parent:
+    type: web
+    title: scikit-learn User Guide
+  url:
+    value: https://scikit-learn.org/stable/modules/neighbors.html
+    date: 2026-12-04
