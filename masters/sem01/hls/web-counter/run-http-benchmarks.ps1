@@ -7,12 +7,13 @@ param(
     [ValidateRange(1024, 65535)]
     [int]$Port = 8080,
 
-    [ValidateSet('memory', 'disk', 'postgres', 'hazelcast')]
+    [ValidateSet('memory', 'disk', 'postgres', 'hazelcast', 'mongo')]
     [string[]]$StorageModes = @(
         'memory',
         'disk',
         'postgres',
-        'hazelcast'
+        'hazelcast',
+        'mongo'
     ),
 
     [int[]]$ClientCounts = @(1, 2, 5, 10)
@@ -36,6 +37,7 @@ $clientExe = Join-Path $tmp 'client.exe'
 $diskFile = Join-Path $tmp 'counter.dat'
 $server = $null
 $previousDatabaseURL = $env:DATABASE_URL
+$previousMongoURI = $env:MONGO_URI
 
 New-Item -ItemType Directory -Force -Path $results, $tmp | Out-Null
 Push-Location $PSScriptRoot
@@ -63,13 +65,26 @@ try {
 
     foreach ($mode in $StorageModes) {
 
-        if ($StorageModes -contains "hazelcast") {
-            docker compose -p hls-lab03 `
-                -f compose.hazelcast.yml up -d --wait
-
+        # Start only the infrastructure needed for the current storage mode.
+        if ($mode -eq 'hazelcast') {
+            Write-Host 'Starting Hazelcast cluster...'
+            docker compose -p hls-lab03 -f compose.hazelcast.yml up -d --wait
             if ($LASTEXITCODE -ne 0) {
-                throw "Failed to start Hazelcast cluster"
+                throw 'Failed to start Hazelcast cluster'
             }
+        }
+
+        if ($mode -eq 'mongo') {
+            Write-Host 'Starting MongoDB replica set...'
+            docker compose -p hls-lab04 -f compose.mongo.yml up -d --wait
+            if ($LASTEXITCODE -ne 0) {
+                throw 'Failed to start MongoDB replica set'
+            }
+
+            $env:MONGO_URI = 'mongodb://host.docker.internal:27117,host.docker.internal:27118,host.docker.internal:27119/?replicaSet=hls-rs'
+        }
+        else {
+            $env:MONGO_URI = $null
         }
 
         if ($mode -eq 'postgres') {
@@ -202,6 +217,7 @@ try {
 }
 finally {
     $env:DATABASE_URL = $previousDatabaseURL
+    $env:MONGO_URI = $previousMongoURI
     if ($null -ne $server) {
         if (-not $server.HasExited) { Stop-Process -Id $server.Id -Force }
         $server.Dispose()

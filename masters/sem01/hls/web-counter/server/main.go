@@ -9,8 +9,12 @@ import (
 	"net/http"
 	_ "net/http/pprof"
 	"os"
+	"time"
 
 	"github.com/hazelcast/hazelcast-go-client"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
+	"go.mongodb.org/mongo-driver/v2/mongo/readpref"
 )
 
 // fmt: for formatiing strings and printing to the console
@@ -23,13 +27,12 @@ type Counter interface {
 	Reset() error
 }
 
-
 // var counter Counter: declares a variable with type interface
 // declared the variable without assigning a specific implementation to it.
 // starting value = nil
 var counter Counter
 
-func main(){
+func main() {
 	// cli arguments format: <cli-flag>, <default-value>, <help-text>
 
 	// flag.String() returns *string(), not the value itself
@@ -41,13 +44,13 @@ func main(){
 	switch *storage {
 	case "memory":
 		counter = &MemoryCounter{}
-	
+
 	case "disk":
 		diskCounter, err := NewDiskCounter(*filePath)
 		if err != nil {
 			log.Fatalf("Failed to init disk counter: %v", err)
 		}
-		
+
 		counter = diskCounter
 
 	case "postgres":
@@ -68,7 +71,7 @@ func main(){
 		}
 
 		counter = NewPostgresCounter(database)
-	
+
 	case "hazelcast":
 		ctx := context.Background()
 
@@ -93,6 +96,41 @@ func main(){
 
 		counter = NewHazelcastCounter(atomicCounter)
 
+	case "mongo":
+		mongoURI := os.Getenv("MONGO_URI")
+		if mongoURI == "" {
+			mongoURI = "mongodb://" +
+				"host.docker.internal:27117," +
+				"host.docker.internal:27118," +
+				"host.docker.internal:27119/" +
+				"?replicaSet=hls-rs"
+		}
+
+		mongoClient, err := mongo.Connect(
+			options.Client().ApplyURI(mongoURI),
+		)
+		if err != nil {
+			log.Fatalf("Failed to create MongoDB client: %v", err)
+		}
+		defer mongoClient.Disconnect(context.Background())
+
+		ctx, cancel := context.WithTimeout(
+			context.Background(),
+			30*time.Second,
+		)
+		defer cancel()
+
+		if err := mongoClient.Ping(ctx, readpref.Primary()); err != nil {
+			log.Fatalf("Failed to connect to MongoDB: %v", err)
+		}
+
+		mongoCounter, err := NewMongoCounter(ctx, mongoClient)
+		if err != nil {
+			log.Fatalf("Failed to initialize MongoDB counter: %v", err)
+		}
+
+		counter = mongoCounter
+
 	default:
 		log.Fatalf("Uknown storage type: %s", *storage)
 	}
@@ -107,7 +145,6 @@ func main(){
 	// nil: use the default ServeMux to handle requests
 	log.Fatal(http.ListenAndServe(*addr, nil))
 }
-
 
 // w http.ResponseWriter:
 //   - used to form the HTTP response to send back to the client
@@ -125,7 +162,6 @@ func countHandler(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintln(w, value)
 }
 
-
 func incHandler(w http.ResponseWriter, r *http.Request) {
 	if err := counter.Inc(); err != nil {
 		http.Error(w, "Failed to increment counter", http.StatusInternalServerError)
@@ -135,7 +171,6 @@ func incHandler(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintln(w, "ok")
 }
 
-
 func resetHandler(w http.ResponseWriter, r *http.Request) {
 	if err := counter.Reset(); err != nil {
 		http.Error(w, "Failed to reset counte", http.StatusInternalServerError)
@@ -144,4 +179,3 @@ func resetHandler(w http.ResponseWriter, r *http.Request) {
 
 	fmt.Fprintln(w, "ok")
 }
-
