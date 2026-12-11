@@ -1,0 +1,23 @@
+sklearn-clustering:
+  type: web
+  title: Clustering
+  author:
+    - name: scikit-learn developers
+  parent:
+    type: web
+    title: scikit-learn User Guide
+  url:
+    value: https://scikit-learn.org/stable/modules/clustering.html
+    date: 2026-12-03
+
+clamp:
+  type: web
+  title: "Classification of Malwares (ClaMP)"
+  author: Shahane, Saurabh
+  parent:
+    type: web
+    title: Kaggle
+  date: 2021
+  url:
+    value: https://www.kaggle.com/datasets/saurabhshahane/classification-of-malwares
+    date: 2026-12-03
