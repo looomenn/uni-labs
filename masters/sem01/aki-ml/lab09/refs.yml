@@ -1,0 +1,59 @@
+mnist:
+  type: misc
+  title: MNIST Dataset
+  author:
+    - Khosravi, Hojjat
+  parent:
+    type: web
+    title: Kaggle
+  url:
+    value: https://www.kaggle.com/datasets/hojjatk/mnist-dataset
+    date: 2026-12-05
+
+sklearn-nn:
+  type: web
+  title: Neural network models (supervised)
+  author:
+    - name: scikit-learn developers
+  parent:
+    type: web
+    title: scikit-learn User Guide
+  url:
+    value: https://scikit-learn.org/stable/modules/neural_networks_supervised.html
+    date: 2026-12-05
+
+sklearn-mlp:
+  type: web
+  title: sklearn.neural_network.MLPClassifier
+  author:
+    - name: scikit-learn developers
+  parent:
+    type: web
+    title: scikit-learn API Reference
+  url:
+    value: https://scikit-learn.org/stable/modules/generated/sklearn.neural_network.MLPClassifier.html
+    date: 2026-12-05
+
+sklearn-preprocessing:
+  type: web
+  title: Preprocessing data
+  author:
+    - name: scikit-learn developers
+  parent:
+    type: web
+    title: scikit-learn User Guide
+  url:
+    value: https://scikit-learn.org/stable/modules/preprocessing.html
+    date: 2026-12-05
+
+sklearn-metrics:
+  type: web
+  title: Metrics and scoring
+  author:
+    - name: scikit-learn developers
+  parent:
+    type: web
+    title: scikit-learn User Guide
+  url:
+    value: https://scikit-learn.org/stable/modules/model_evaluation.html
+    date: 2026-12-05
