@@ -1,0 +1,30 @@
+controllable form
+	A
+		-1.40	-0.20	-0.20
+		+1.00	+0.00	+0.00
+		+0.00	+1.00	+0.00
+	B
+		+1.00
+		+0.00
+		+0.00
+	C
+		+0.20	-0.20	+0.20
+	numerator	[0.0, 0.2, -0.2, 0.2]
+	denominator	[1.0, 1.4, 0.2, 0.2]
+observable form
+	A
+		-1.40	+1.00	+0.00
+		-0.20	+0.00	+1.00
+		-0.20	+0.00	+0.00
+	B
+		+0.20
+		-0.20
+		+0.20
+	C
+		+1.00	+0.00	+0.00
+	numerator	[0.0, 0.2, -0.2, 0.2]
+	denominator	[1.0, 1.4, 0.2, 0.2]
+step, controllable: max |y - y_tf|	0.000e+00
+step, observable: max |y - y_tf|	1.352e-13
+sine, controllable: max |y - y_tf|	0.000e+00
+sine, observable: max |y - y_tf|	3.049e-14

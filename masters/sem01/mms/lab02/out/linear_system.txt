@@ -1,0 +1,25 @@
+zpk
+	gain	0.2000
+	zero	+0.50000 +0.86603j
+	zero	+0.50000 -0.86603j
+	pole	-1.36102 +0.00000j
+	pole	-0.01949 +0.38284j
+	pole	-0.01949 -0.38284j
+	static gain G(0)	1.0000
+	stable	True
+	root alternation	Y(0.0000) < X(0.3780) < Y(0.4472)
+harmonic response
+	omega	0.5
+	measured gain	1.18550
+	theoretical gain	1.18550
+	measured phase, deg	136.847
+	theoretical phase, deg	136.848
+frequency characteristics
+	resonance omega	0.3819
+	resonance magnitude	8.8682
+	resonance magnitude, db	18.957
+	phase at omega=100, deg	-448.62
+	magnitude at omega=100	0.00200
+differential equation
+	step: max |y_ode - y_tf|	1.107e-10
+	sine: max |y_ode - y_tf|	4.506e-06
