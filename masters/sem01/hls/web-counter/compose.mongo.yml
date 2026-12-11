@@ -1,0 +1,32 @@
+services:
+  mongo1:
+    image: mongo:7.0
+    command:
+      ['mongod', '--replSet', 'hls-rs', '--bind_ip_all', '--port', '27117']
+    ports:
+      - '27117:27117'
+    volumes:
+      - mongo1-data:/data/db
+
+  mongo2:
+    image: mongo:7.0
+    command:
+      ['mongod', '--replSet', 'hls-rs', '--bind_ip_all', '--port', '27118']
+    ports:
+      - '27118:27118'
+    volumes:
+      - mongo2-data:/data/db
+
+  mongo3:
+    image: mongo:7.0
+    command:
+      ['mongod', '--replSet', 'hls-rs', '--bind_ip_all', '--port', '27119']
+    ports:
+      - '27119:27119'
+    volumes:
+      - mongo3-data:/data/db
+
+volumes:
+  mongo1-data:
+  mongo2-data:
+  mongo3-data:
