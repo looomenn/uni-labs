@@ -1,12 +1,12 @@
 package main
 
 import "sync/atomic"
+
 // atomic: contains low-level atomic memory primitives for sync algos
 
 type MemoryCounter struct {
 	value atomic.Int64
 }
-
 
 // c *MemoryCounter: receiver of the method, allows access to the MemoryCounter instance
 // *MemoryCounter: pointer to the MemoryCounter struct
@@ -17,11 +17,9 @@ func (c *MemoryCounter) Inc() error {
 	return nil
 }
 
-
 func (c *MemoryCounter) Get() (int64, error) {
 	return c.value.Load(), nil
 }
-
 
 func (c *MemoryCounter) Reset() error {
 	c.value.Store(0)

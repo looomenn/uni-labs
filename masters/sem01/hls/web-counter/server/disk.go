@@ -1,35 +1,32 @@
 package main
 
 import (
+	"encoding/binary"
+	"fmt"
+	"io"
+	"math"
 	"os"
 	"sync"
-	"encoding/binary"
-	"io"
-	"fmt"
-	"math"
 )
-
 
 type DiskCounter struct {
 	mutex sync.Mutex
-	file *os.File
+	file  *os.File
 }
-
 
 func NewDiskCounter(path string) (*DiskCounter, error) {
 
 	// os.O_RDWR: open for read and write
-	// os.O_CREATE: create the file if it doesn't exist 
+	// os.O_CREATE: create the file if it doesn't exist
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0644)
 	if err != nil {
 		return nil, err
 	}
 
-	return &DiskCounter {
+	return &DiskCounter{
 		file: f,
 	}, nil
 }
-
 
 func (counter *DiskCounter) Get() (int64, error) {
 	counter.mutex.Lock()
@@ -59,7 +56,6 @@ func (counter *DiskCounter) Get() (int64, error) {
 
 	return value, nil
 }
-
 
 func (counter *DiskCounter) Inc() error {
 	counter.mutex.Lock()
@@ -97,7 +93,6 @@ func (counter *DiskCounter) Inc() error {
 
 	return nil
 }
-
 
 func (counter *DiskCounter) Reset() error {
 	counter.mutex.Lock()

@@ -1,0 +1,52 @@
+arcgis-online:
+  type: web
+  title: ArcGIS Online
+  author:
+    - name: Esri
+  url:
+    value: https://www.arcgis.com/
+    date: 2026-12-11
+
+layer-sd:
+  type: web
+  title: Сталий_розвиток (Feature Service)
+  author:
+    - name: gapon_wdc_ukraine
+  parent:
+    type: web
+    title: ArcGIS Online
+  url:
+    value: https://www.arcgis.com/home/item.html?id=05a2f7e1cf9a41ad989cbe921bbaf167
+    date: 2026-12-11
+
+sd2019-p2:
+  type: book
+  title: >-
+    Аналіз сталого розвитку - глобальний і регіональний контексти.
+    Ч. 2. Україна в індикаторах сталого розвитку (2019)
+  author:
+    - Згуровський, М. З.
+  publisher:
+    name: КПІ ім. Ігоря Сікорського
+    location: Київ
+  date: 2019
+  page-total: 112
+  url:
+    value: http://wdc.org.ua/sites/default/files/SD2019-P2-FULL-UA.pdf
+    date: 2026-12-11
+
+sid-arcgis:
+  type: book
+  title: >-
+    Сталий інноваційний розвиток. Вебзастосунок ArcGIS Online
+  author:
+    - Путренко В.В.
+    - Джигирей І. М.
+  publisher:
+    name: КПІ ім. Ігоря Сікорського
+    location: Київ
+  page-total: 44
+  date: 2022
+  url:
+    value: https://ela.kpi.ua/items/89ef7b88-ed5c-403b-92e4-933c6e112fb5
+    date: 2026-12-11
