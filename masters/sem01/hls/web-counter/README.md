@@ -1,17 +1,17 @@
 # Web Counter
 
-A small Go HTTP server and load-testing client for comparing in-memory, disk-backed, PostgreSQL, and Hazelcast CP counters under concurrent requests. The project also includes direct PostgreSQL and Hazelcast benchmarks for investigating concurrent update strategies, contention, and counter sharding.
+A small Go HTTP server and load-testing client for comparing in-memory, disk-backed, PostgreSQL, Hazelcast CP, and MongoDB replica set counters under concurrent requests. The project also includes direct PostgreSQL, Hazelcast, and MongoDB benchmarks for investigating concurrent update strategies, contention, counter sharding, write concerns, and failover.
 
 ## Requirements
 
 - [Go](https://go.dev/dl/) installed and available on `PATH` (use a version supported by `go.mod`)
-- [Docker](https://docs.docker.com/get-docker/) with Docker Compose, for PostgreSQL and Hazelcast
+- [Docker](https://docs.docker.com/get-docker/) with Docker Compose, for PostgreSQL, Hazelcast, and MongoDB
 - Windows: PowerShell 5.1 or later, for the benchmark and development scripts
 - macOS / Linux: Bash, for the HTTP benchmarks of memory and disk storage
 - PostgreSQL access configured through `DATABASE_URL` for direct SQL benchmarks
-- Hazelcast 5.4.0 (provided by Docker Compose)
+- Hazelcast 5.4.0 and MongoDB 7.0 (provided by Docker Compose)
 
-The Go module uses `github.com/jackc/pgx/v5` for PostgreSQL access through `database/sql` and `github.com/hazelcast/hazelcast-go-client` for Hazelcast. Dependencies are managed by `go.mod` and `go.sum`.
+The Go module uses `github.com/jackc/pgx/v5` for PostgreSQL access through `database/sql`, `github.com/hazelcast/hazelcast-go-client` for Hazelcast, and `go.mongodb.org/mongo-driver/v2` for MongoDB. Dependencies are managed by `go.mod` and `go.sum`.
 
 Check the Go installation with `go version`.
 
@@ -27,6 +27,7 @@ web-counter/
 │   ├── disk.go
 │   ├── postgres.go
 │   ├── hazelcast.go
+│   ├── mongo.go
 │   └── *_test.go
 ├── client/
 │   └── main.go
@@ -38,12 +39,19 @@ web-counter/
 │   └── main.go
 ├── hazelcast/
 │   └── hazelcast.yaml
+├── mongo-benchmark/
+│   ├── main.go
+│   ├── run-failover.ps1
+│   └── results/                  # Generated failover runs
+├── mongo/
+│   └── init.js
 ├── sql/
 │   └── init.sql
 ├── scripts/
 │   └── dev-server.ps1
 ├── compose.yaml
 ├── compose.hazelcast.yml
+├── compose.mongo.yml
 ├── .env.example
 ├── run-http-benchmarks.ps1
 ├── run-http-benchmarks.sh
@@ -62,12 +70,13 @@ The server exposes the following GET endpoints:
 | `/count` | Read the current value    |
 | `/reset` | Reset the counter to zero |
 
-Four storage modes are available:
+Five storage modes are available:
 
 - **Memory:** stores the counter in process memory with synchronization for concurrent access.
 - **Disk:** stores the value in a file, serializes updates with a mutex, and calls `Sync()` after writing.
 - **PostgreSQL:** stores the value in a database and increments it using an atomic `UPDATE counter = counter + 1` statement.
 - **Hazelcast:** stores the value in the CP Subsystem using `IAtomicLong.IncrementAndGet()` for atomic, replicated updates.
+- **MongoDB:** stores the value in a three-member replica set and increments it with `findOneAndUpdate()` and `$inc`, acknowledged with `writeConcern: majority`.
 
 Run the server from the `web-counter/` directory:
 
@@ -145,6 +154,49 @@ To stop the cluster without removing volumes:
 docker compose -p hls-lab03 -f compose.hazelcast.yml down
 ```
 
+### MongoDB setup
+
+The replica set `hls-rs` runs **three members** (`mongo1`, `mongo2`, `mongo3`) of MongoDB 7.0 in Docker, published on ports 27117, 27118, and 27119. The Compose file is `compose.mongo.yml`; each member has its own data volume.
+
+Start the containers from `web-counter/`:
+
+```powershell
+docker compose -p hls-lab04 -f compose.mongo.yml up -d --wait
+```
+
+Initiate the replica set once, after the first start (the configuration is stored in the data volumes):
+
+```powershell
+docker compose -p hls-lab04 -f compose.mongo.yml cp mongo/init.js mongo1:/tmp/init.js
+docker compose -p hls-lab04 -f compose.mongo.yml exec mongo1 mongosh --port 27117 /tmp/init.js
+```
+
+Check that there is one `PRIMARY` and two `SECONDARY` members:
+
+```powershell
+docker compose -p hls-lab04 -f compose.mongo.yml exec mongo1 mongosh --port 27117 --eval "rs.status().members.map(m => m.name + ' ' + m.stateStr)"
+```
+
+Members are addressed as `host.docker.internal:<port>`, so the containers and the Go clients on the host use the same addresses. The client connection string lists all three members, otherwise the driver may not find the primary:
+
+```text
+mongodb://host.docker.internal:27117,host.docker.internal:27118,host.docker.internal:27119/?replicaSet=hls-rs
+```
+
+This is the default for both the server and `mongo-benchmark`; override it with `MONGO_URI` for the server or `-uri` for the benchmark. If `host.docker.internal` does not resolve to an address where the published ports are reachable (seen on Windows), map it to `127.0.0.1` in the hosts file.
+
+Run the MongoDB-backed HTTP server:
+
+```powershell
+go run ./server -storage=mongo -addr=127.0.0.1:8080
+```
+
+To stop the replica set without removing volumes:
+
+```powershell
+docker compose -p hls-lab04 -f compose.mongo.yml down
+```
+
 ## Client
 
 In another terminal, run:
@@ -186,6 +238,18 @@ The recorded Lab 03 results for 100,000 HTTP requests per backend were:
 | PostgreSQL | 242.7494 |            411.95 |     100,000 |      0 |
 | Hazelcast  |  12.6195 |          7,924.22 |     100,000 |      0 |
 
+Lab 04 adds MongoDB with `writeConcern: majority` to the same comparison:
+
+```powershell
+.\run-http-benchmarks.ps1 -StorageModes mongo -ClientCounts 10 -RequestsPerClient 10000 -Port 18080
+```
+
+| Storage |  Time, s | Throughput, req/s | Final count | Errors |
+| ------- | -------: | ----------------: | ----------: | -----: |
+| MongoDB | 172.2484 |            580.56 |     100,000 |      0 |
+
+The MongoDB result was recorded in a separate run, so it is comparable with the Lab 03 table only in order of magnitude.
+
 If script execution is blocked by PowerShell policy, use:
 
 ```powershell
@@ -204,7 +268,7 @@ Optional overrides:
 PORT=8081 REQUESTS_PER_CLIENT=100 bash ./run-http-benchmarks.sh
 ```
 
-**Note:** The Bash script currently benchmarks **memory and disk only**; use the PowerShell script for PostgreSQL and Hazelcast.
+**Note:** The Bash script currently benchmarks **memory and disk only**; use the PowerShell script for PostgreSQL, Hazelcast, and MongoDB.
 
 HTTP benchmark runs produce per-scenario logs and a summary CSV in a timestamped directory under `results/benchmarks/`. Do not leave another server running on the selected HTTP port. Disk and PostgreSQL benchmarks can take substantially longer than memory benchmarks because their write paths involve persistent storage. Hazelcast CP operations require coordination across the cluster.
 
@@ -261,7 +325,7 @@ For a specific workload:
 
 Results are written to CSV files under `pg-benchmark/results/`. The sharded strategy records the number of shards in its `shards` column; that column is empty for strategies that do not use sharding. A high retry count can substantially reduce throughput even when all logical increments succeed.
 
-## Hazelcast concurrency benchmarks (Lab 03)
+## Hazelcast concurrency benchmarks
 
 The standalone `hazelcast-benchmark/` program compares four strategies for concurrent increments of one counter:
 
@@ -294,6 +358,52 @@ The `lost` throughput counts **attempted** operations, not retained increments. 
 
 A separate scaling experiment kept the total at 100,000 `IAtomicLong` increments while increasing concurrency from 1 to 160 goroutines. Throughput rose from **1,412.21** to **66,998.62 ops/s**, with diminishing gains beyond 80 goroutines. A one-node failure check also confirmed continued HTTP reads and increments with two of three CP members available; this does not prove behavior after loss of quorum.
 
+## MongoDB benchmarks
+
+The standalone `mongo-benchmark/` program increments one document directly in the replica set, without HTTP. All clients start together and run `findOneAndUpdate()` with `$inc` sequentially:
+
+```powershell
+go run ./mongo-benchmark -write-concern=1 -clients=10 -requests=10000
+go run ./mongo-benchmark -write-concern=majority -clients=10 -requests=10000
+```
+
+Besides time and throughput, it reports:
+
+| Metric          | Meaning                                                                             |
+| --------------- | ----------------------------------------------------------------------------------- |
+| `Primary`       | Primary before and after the run; differs when a failover happened                  |
+| `Acknowledged`  | Increments confirmed to the client                                                  |
+| `Lost acked`    | Acknowledged increments missing from the final value                                |
+| `p50/p95/p99`   | Latency of acknowledged increments                                                  |
+| `Longest stall` | Longest interval without a single acknowledged increment, i.e. write unavailability |
+
+`mongo-benchmark/run-failover.ps1` runs the benchmark and fails the current primary while it is running. It finds the primary, waits `-FailAfterSeconds` (5 by default), applies the failure, brings the node back after the run, and stores the output in `mongo-benchmark/results/<timestamp>-<label>/`:
+
+| `-Failure` | Command                          | Models                                                           |
+| ---------- | -------------------------------- | ---------------------------------------------------------------- |
+| `kill`     | `docker compose kill -s SIGKILL` | A crash: no step-down, secondaries wait for the election timeout |
+| `stop`     | `docker compose stop`            | Graceful shutdown: the primary hands over before stopping        |
+| `none`     | —                                | Baseline run without a failure                                   |
+
+```powershell
+.\mongo-benchmark\run-failover.ps1 -WriteConcern 1 -Failure none
+.\mongo-benchmark\run-failover.ps1 -WriteConcern majority -Failure kill
+```
+
+Each run directory contains `benchmark.txt` (benchmark output), `events.csv` (failure and recovery timestamps), and `rollback.txt` (log lines of the failed node that mention rollback).
+
+The recorded results for 10 clients × 10,000 increments, all in one session, were:
+
+| Write concern | Failure | Time, s | Throughput, ops/s | Longest stall, s | Errors | Lost acked |
+| ------------- | ------- | ------: | ----------------: | ---------------: | -----: | ---------: |
+| `1`           | —       |   20.81 |          4,806.32 |            0.050 |      0 |          0 |
+| `1`           | `kill`  |   30.07 |          3,325.72 |           10.139 |      0 |          0 |
+| `1`           | `stop`  |   22.39 |          4,466.87 |            0.054 |      0 |          0 |
+| `majority`    | —       |  191.99 |            520.86 |            0.685 |      0 |          0 |
+| `majority`    | `kill`  |  175.06 |            571.23 |           11.004 |      0 |          0 |
+
+A crash makes writes unavailable for about 10 s, the default `electionTimeoutMillis`; a graceful stop is almost invisible to clients. No errors appear because the driver retries a write once after a failover (retryable writes). No acknowledged `w: 1` writes were lost: on a single host the secondaries are only milliseconds behind, so nothing had to be rolled back.
+
 ## Tests
 
 Run the Go tests:
@@ -320,11 +430,3 @@ go tool pprof -http=127.0.0.1:9090 memory.pprof
 ```
 
 Run the client while the profile is being collected. The memory-mode workload may need more requests to keep the server busy throughout sampling. Open **View → Flame Graph** in the pprof UI. On Windows, use `curl.exe` rather than the PowerShell `curl` alias if applicable.
-
-## Laboratory reports
-
-The shared implementation is used by three laboratory works:
-
-- [Lab 01](../lab01/) — concurrent HTTP requests, memory and disk storage, throughput, and CPU profiling.
-- [Lab 02](../lab02/) — PostgreSQL concurrency strategies, HTTP storage comparison, latency, and sharded counters.
-- [Lab 03](../lab03/) — Hazelcast `IMap` synchronization strategies, CP `IAtomicLong`, HTTP integration, and scaling.
