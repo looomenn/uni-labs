@@ -1,0 +1,38 @@
+unsw-nb15:
+  type: Web
+  title: 'UNSW-NB15'
+  author: 'dhoogla'
+  url:
+    value: https://www.kaggle.com/datasets/dhoogla/unswnb15
+    date: 2026-12-14
+
+eurosat:
+  type: Web
+  title: 'EuroSAT: Land Use and Land Cover Classification with Sentinel-2'
+  author: 'Helber, Patrick'
+  url:
+    value: https://github.com/phelber/EuroSAT
+    date: 2026-12-14
+
+humaid:
+  type: Web
+  title: 'HumAID-all'
+  author: 'QCRI'
+  url:
+    value: https://huggingface.co/datasets/QCRI/HumAID-all
+    date: 2026-12-14
+
+glove:
+  type: article
+  title: 'GloVe: Global Vectors for Word Representation'
+  author:
+    - Pennington, Jeffrey
+    - Socher, Richard
+    - Manning, Christopher D.
+  date: 2014
+  parent:
+    type: proceedings
+    title: 'Proceedings of EMNLP 2014'
+  page-range: 1532-1543
+  doi: 10.3115/v1/D14-1162
+  url: https://aclanthology.org/D14-1162/
