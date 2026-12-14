@@ -1,0 +1,15 @@
+unsw-nb15:
+  type: Web
+  title: 'UNSW-NB15'
+  author: 'dhoogla'
+  url:
+    value: https://www.kaggle.com/datasets/dhoogla/unswnb15
+    date: 2026-12-14
+
+humaid:
+  type: Web
+  title: 'HumAID-all'
+  author: 'QCRI'
+  url:
+    value: https://huggingface.co/datasets/QCRI/HumAID-all
+    date: 2026-12-14
