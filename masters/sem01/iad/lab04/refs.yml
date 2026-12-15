@@ -1,0 +1,63 @@
+manythings:
+  type: Web
+  title: 'Tab-delimited Bilingual Sentence Pairs'
+  author: 'ManyThings.org'
+  url:
+    value: https://www.manythings.org/anki/
+    date: 2026-12-15
+
+humaid:
+  type: Web
+  title: 'HumAID-all'
+  author: 'QCRI'
+  url:
+    value: https://huggingface.co/datasets/QCRI/HumAID-all
+    date: 2026-12-15
+
+mdeberta:
+  type: Web
+  title: 'mDeBERTa-v3-base-mnli-xnli'
+  author: 'Laurer, Moritz'
+  url:
+    value: https://huggingface.co/MoritzLaurer/mDeBERTa-v3-base-mnli-xnli
+    date: 2026-12-15
+
+mt5-xlsum:
+  type: Web
+  title: 'mT5_multilingual_XLSum'
+  author: 'CSEBUETNLP'
+  url:
+    value: https://huggingface.co/csebuetnlp/mT5_multilingual_XLSum
+    date: 2026-12-15
+
+opus-mt:
+  type: Web
+  title: 'opus-mt-uk-en'
+  author: 'Helsinki-NLP'
+  url:
+    value: https://huggingface.co/Helsinki-NLP/opus-mt-uk-en
+    date: 2026-12-15
+
+distilroberta:
+  type: Web
+  title: 'distilroberta-base'
+  author: 'Hugging Face'
+  url:
+    value: https://huggingface.co/distilbert/distilroberta-base
+    date: 2026-12-15
+
+sd-turbo:
+  type: Web
+  title: 'SD-Turbo'
+  author: 'Stability AI'
+  url:
+    value: https://huggingface.co/stabilityai/sd-turbo
+    date: 2026-12-15
+
+dinov2:
+  type: Web
+  title: 'dinov2-small'
+  author: 'Meta AI'
+  url:
+    value: https://huggingface.co/facebook/dinov2-small
+    date: 2026-12-15
