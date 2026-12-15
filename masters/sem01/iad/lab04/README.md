@@ -16,9 +16,9 @@ An encoder–decoder Transformer implemented from scratch for English-to-Ukraini
 
 ## Materials
 
-- [Notebook](main.ipynb) — implementation and saved results (the primary submission).
-- [Report (Typst)](iad-lab04.typ) — experiment details and analysis.
-- [Figures](fig/) — plots and generated images.
+- [Notebook](main.ipynb) - implementation and saved results
+- [Report (PDF)](iad-lab04.pdf) - Ukrainian report
+- [Report (Typst)](iad-lab04.typ) - report source
 
 ## Results
 
