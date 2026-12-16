@@ -1,17 +1,18 @@
 # Web Counter
 
-A small Go HTTP server and load-testing client for comparing in-memory, disk-backed, PostgreSQL, Hazelcast CP, and MongoDB replica set counters under concurrent requests. The project also includes direct PostgreSQL, Hazelcast, and MongoDB benchmarks for investigating concurrent update strategies, contention, counter sharding, write concerns, and failover.
+A small Go HTTP server and load-testing client for comparing in-memory, disk-backed, PostgreSQL, Hazelcast CP, MongoDB replica set, and Cassandra counters under concurrent requests. The project also includes direct PostgreSQL, Hazelcast, and MongoDB benchmarks for investigating concurrent update strategies, contention, counter sharding, write concerns, and failover, as well as Cassandra data modeling, replication, and consistency experiments.
 
 ## Requirements
 
 - [Go](https://go.dev/dl/) installed and available on `PATH` (use a version supported by `go.mod`)
-- [Docker](https://docs.docker.com/get-docker/) with Docker Compose, for PostgreSQL, Hazelcast, and MongoDB
+- [Docker](https://docs.docker.com/get-docker/) with Docker Compose, for PostgreSQL, Hazelcast, MongoDB, and Cassandra
 - Windows: PowerShell 5.1 or later, for the benchmark and development scripts
 - macOS / Linux: Bash, for the HTTP benchmarks of memory and disk storage
 - PostgreSQL access configured through `DATABASE_URL` for direct SQL benchmarks
-- Hazelcast 5.4.0 and MongoDB 7.0 (provided by Docker Compose)
+- Hazelcast 5.4.0, MongoDB 7.0, and Apache Cassandra 5.0 (provided by Docker Compose; Cassandra tested with 5.0.9)
+- Python 3.10+ for the Cassandra catalog and query generator
 
-The Go module uses `github.com/jackc/pgx/v5` for PostgreSQL access through `database/sql`, `github.com/hazelcast/hazelcast-go-client` for Hazelcast, and `go.mongodb.org/mongo-driver/v2` for MongoDB. Dependencies are managed by `go.mod` and `go.sum`.
+The Go module uses `github.com/jackc/pgx/v5` for PostgreSQL access through `database/sql`, `github.com/hazelcast/hazelcast-go-client` for Hazelcast, `go.mongodb.org/mongo-driver/v2` for MongoDB, and `github.com/gocql/gocql` for Cassandra. Dependencies are managed by `go.mod` and `go.sum`.
 
 Check the Go installation with `go version`.
 
@@ -28,6 +29,7 @@ web-counter/
 │   ├── postgres.go
 │   ├── hazelcast.go
 │   ├── mongo.go
+│   ├── cassandra.go
 │   └── *_test.go
 ├── client/
 │   └── main.go
@@ -45,6 +47,13 @@ web-counter/
 │   └── results/                  # Generated failover runs
 ├── mongo/
 │   └── init.js
+├── cassandra/
+│   ├── generate.py
+│   ├── schema.cql
+│   ├── seed.cql                    # Generated catalog and orders
+│   ├── queries.cql                 # Generated CQL queries
+│   ├── replication.cql
+│   └── counter.cql
 ├── sql/
 │   └── init.sql
 ├── scripts/
@@ -52,6 +61,7 @@ web-counter/
 ├── compose.yaml
 ├── compose.hazelcast.yml
 ├── compose.mongo.yml
+├── compose.cassandra.yml
 ├── .env.example
 ├── run-http-benchmarks.ps1
 ├── run-http-benchmarks.sh
@@ -70,13 +80,14 @@ The server exposes the following GET endpoints:
 | `/count` | Read the current value    |
 | `/reset` | Reset the counter to zero |
 
-Five storage modes are available:
+Six storage modes are available:
 
 - **Memory:** stores the counter in process memory with synchronization for concurrent access.
 - **Disk:** stores the value in a file, serializes updates with a mutex, and calls `Sync()` after writing.
 - **PostgreSQL:** stores the value in a database and increments it using an atomic `UPDATE counter = counter + 1` statement.
 - **Hazelcast:** stores the value in the CP Subsystem using `IAtomicLong.IncrementAndGet()` for atomic, replicated updates.
 - **MongoDB:** stores the value in a three-member replica set and increments it with `findOneAndUpdate()` and `$inc`, acknowledged with `writeConcern: majority`.
+- **Cassandra:** stores the value in a native CQL `counter` column with replication factor 3. Increments use `ONE` or `QUORUM` write consistency; reads use `ALL`.
 
 Run the server from the `web-counter/` directory:
 
@@ -125,7 +136,7 @@ Alternatively, provide `DATABASE_URL` in your environment and start the server m
 go run ./server -storage=postgres -addr=127.0.0.1:8080
 ```
 
-### Hazelcast setup (Lab 03)
+### Hazelcast setup
 
 The Hazelcast cluster runs **three nodes** (`hz1`, `hz2`, `hz3`) in Docker, using Hazelcast 5.4.0 and a three-member CP Subsystem. The configuration lives in `hazelcast/hazelcast.yaml`; the Compose file is `compose.hazelcast.yml`.
 
@@ -197,6 +208,48 @@ To stop the replica set without removing volumes:
 docker compose -p hls-lab04 -f compose.mongo.yml down
 ```
 
+### Cassandra setup
+
+The Cassandra cluster `hls-lab05` runs **three nodes** in Docker using `compose.cassandra.yml`. All nodes belong to `dc1` and `rack1` and have separate data volumes. `cassandra1` is the seed node; there is no fixed primary.
+
+| Node         | Host endpoint     | Container endpoint |
+| ------------ | ----------------- | ------------------ |
+| `cassandra1` | `127.0.0.1:19042` | `cassandra1:9042`  |
+| `cassandra2` | `127.0.0.1:19043` | `cassandra2:9042`  |
+| `cassandra3` | `127.0.0.1:19044` | `cassandra3:9042`  |
+
+Start the cluster from `web-counter/`:
+
+```powershell
+docker compose -p hls-lab05 -f compose.cassandra.yml up -d --wait
+docker compose -p hls-lab05 -f compose.cassandra.yml ps
+docker compose -p hls-lab05 -f compose.cassandra.yml exec cassandra1 nodetool status
+```
+
+Wait until all three nodes are `UN` (Up/Normal). Apply the counter schema before starting the HTTP server:
+
+```powershell
+Get-Content -Raw ./cassandra/counter.cql |
+    docker compose -p hls-lab05 -f compose.cassandra.yml exec -T cassandra1 cqlsh
+```
+
+The adapter uses the `hls_counter.likes` table with RF = 3 and increments the `value` column for the key `web-counter`. It uses `TRUNCATE` to reset the test table. Automatic retries through the driver's retry policy are disabled because counter increments are not idempotent. Initial host discovery and topology events are disabled to avoid connections to internal Docker addresses from the host.
+
+Run the Cassandra-backed HTTP server with write consistency `ONE`:
+
+```powershell
+$env:CASSANDRA_CONSISTENCY = "ONE"
+go run ./server -storage=cassandra -addr="127.0.0.1:8080"
+```
+
+For `QUORUM`, stop the server and restart it with `CASSANDRA_CONSISTENCY` set to `QUORUM` in the server terminal. The read consistency remains `ALL` in both modes. With RF = 3, `ONE` requires one replica acknowledgement and `QUORUM` requires two.
+
+To stop the cluster without removing volumes:
+
+```powershell
+docker compose -p hls-lab05 -f compose.cassandra.yml down
+```
+
 ## Client
 
 In another terminal, run:
@@ -209,7 +262,7 @@ The client resets the counter before the run, sends the specified number of requ
 
 ## HTTP benchmarks
 
-The PowerShell benchmark builds the server and client, starts the server for each selected storage mode, and runs the configured client counts. For the **Lab 03 comparison**, use **memory, disk, PostgreSQL, and Hazelcast** with 10 clients × 10,000 requests each. PostgreSQL mode uses `.env` and Docker Compose; Hazelcast uses its dedicated Compose cluster. Select the backends explicitly so the run includes only the intended laboratory scenarios.
+The PowerShell benchmark builds the server and client, starts the server for each selected storage mode, and runs the configured client counts. PostgreSQL mode uses `.env` and Docker Compose; Hazelcast and MongoDB use their dedicated Compose clusters. Select the backends explicitly so the run includes only the intended laboratory scenarios. The Cassandra `ONE` and `QUORUM` scenarios below use manual server and client runs.
 
 **Windows (PowerShell):**
 
@@ -229,26 +282,35 @@ For the full Lab 03 HTTP comparison:
 .\run-http-benchmarks.ps1 -StorageModes memory,disk,postgres,hazelcast -ClientCounts 10 -RequestsPerClient 10000 -Port 18080
 ```
 
-The recorded Lab 03 results for 100,000 HTTP requests per backend were:
-
-| Storage    |  Time, s | Throughput, req/s | Final count | Errors |
-| ---------- | -------: | ----------------: | ----------: | -----: |
-| Memory     |   1.3157 |         76,007.32 |     100,000 |      0 |
-| Disk       | 443.5133 |            225.47 |     100,000 |      0 |
-| PostgreSQL | 242.7494 |            411.95 |     100,000 |      0 |
-| Hazelcast  |  12.6195 |          7,924.22 |     100,000 |      0 |
-
-Lab 04 adds MongoDB with `writeConcern: majority` to the same comparison:
+For the Lab 04 MongoDB comparison (`writeConcern: majority`):
 
 ```powershell
 .\run-http-benchmarks.ps1 -StorageModes mongo -ClientCounts 10 -RequestsPerClient 10000 -Port 18080
 ```
 
-| Storage |  Time, s | Throughput, req/s | Final count | Errors |
-| ------- | -------: | ----------------: | ----------: | -----: |
-| MongoDB | 172.2484 |            580.56 |     100,000 |      0 |
+For the Lab 05 Cassandra comparison, start the server with `ONE` as described in the Cassandra setup section. In another terminal, run:
 
-The MongoDB result was recorded in a separate run, so it is comparable with the Lab 03 table only in order of magnitude.
+```powershell
+go run ./client -clients=10 -requests=10000 -url="http://127.0.0.1:8080"
+```
+
+Stop the server, set `$env:CASSANDRA_CONSISTENCY = "QUORUM"` in the server terminal, restart the server and repeat the client command. The client resets the counter before each run. Only write consistency changes between the two Cassandra scenarios.
+
+### Recorded results
+
+Each scenario uses 10 clients × 10,000 HTTP requests (100,000 requests in total).
+
+| Storage            |  Time, s | Throughput, req/s | Final count | Errors | Lab |
+| ------------------ | -------: | ----------------: | ----------: | -----: | --: |
+| Memory             |   1.3157 |         76,007.32 |     100,000 |      0 |  03 |
+| Disk               | 443.5133 |            225.47 |     100,000 |      0 |  03 |
+| PostgreSQL         | 242.7494 |            411.95 |     100,000 |      0 |  03 |
+| Hazelcast          |  12.6195 |          7,924.22 |     100,000 |      0 |  03 |
+| MongoDB            | 172.2484 |            580.56 |     100,000 |      0 |  04 |
+| Cassandra `ONE`    |  21.1162 |          4,735.69 |     100,000 |      0 |  05 |
+| Cassandra `QUORUM` |  21.5435 |          4,641.76 |     100,000 |      0 |  05 |
+
+Both Cassandra runs retained all increments without HTTP errors. The recorded `QUORUM` throughput was approximately 2% lower than `ONE`. The table combines individual measurements from Labs 03–05, not a single benchmark session; the results characterize the specific WebCounter implementations and local test environment.
 
 If script execution is blocked by PowerShell policy, use:
 
@@ -268,9 +330,9 @@ Optional overrides:
 PORT=8081 REQUESTS_PER_CLIENT=100 bash ./run-http-benchmarks.sh
 ```
 
-**Note:** The Bash script currently benchmarks **memory and disk only**; use the PowerShell script for PostgreSQL, Hazelcast, and MongoDB.
+**Note:** The Bash script currently benchmarks **memory and disk only**; use the PowerShell script for PostgreSQL, Hazelcast, and MongoDB, and the manual procedure above for Cassandra.
 
-HTTP benchmark runs produce per-scenario logs and a summary CSV in a timestamped directory under `results/benchmarks/`. Do not leave another server running on the selected HTTP port. Disk and PostgreSQL benchmarks can take substantially longer than memory benchmarks because their write paths involve persistent storage. Hazelcast CP operations require coordination across the cluster.
+Scripted HTTP benchmark runs produce per-scenario logs and a summary CSV in a timestamped directory under `results/benchmarks/`. Do not leave another server running on the selected HTTP port. Disk and PostgreSQL benchmarks can take substantially longer than memory benchmarks because their write paths involve persistent storage. Hazelcast CP operations require coordination across the cluster.
 
 ## PostgreSQL concurrency benchmarks
 
@@ -383,7 +445,7 @@ Besides time and throughput, it reports:
 | ---------- | -------------------------------- | ---------------------------------------------------------------- |
 | `kill`     | `docker compose kill -s SIGKILL` | A crash: no step-down, secondaries wait for the election timeout |
 | `stop`     | `docker compose stop`            | Graceful shutdown: the primary hands over before stopping        |
-| `none`     | —                                | Baseline run without a failure                                   |
+| `none`     | -                                | Baseline run without a failure                                   |
 
 ```powershell
 .\mongo-benchmark\run-failover.ps1 -WriteConcern 1 -Failure none
@@ -396,13 +458,44 @@ The recorded results for 10 clients × 10,000 increments, all in one session, we
 
 | Write concern | Failure | Time, s | Throughput, ops/s | Longest stall, s | Errors | Lost acked |
 | ------------- | ------- | ------: | ----------------: | ---------------: | -----: | ---------: |
-| `1`           | —       |   20.81 |          4,806.32 |            0.050 |      0 |          0 |
+| `1`           | -       |   20.81 |          4,806.32 |            0.050 |      0 |          0 |
 | `1`           | `kill`  |   30.07 |          3,325.72 |           10.139 |      0 |          0 |
 | `1`           | `stop`  |   22.39 |          4,466.87 |            0.054 |      0 |          0 |
-| `majority`    | —       |  191.99 |            520.86 |            0.685 |      0 |          0 |
+| `majority`    | -       |  191.99 |            520.86 |            0.685 |      0 |          0 |
 | `majority`    | `kill`  |  175.06 |            571.23 |           11.004 |      0 |          0 |
 
 A crash makes writes unavailable for about 10 s, the default `electionTimeoutMillis`; a graceful stop is almost invisible to clients. No errors appear because the driver retries a write once after a failover (retryable writes). No acknowledged `w: 1` writes were lost: on a single host the secondaries are only milliseconds behind, so nothing had to be rolled back.
+
+## Cassandra data modeling and replication experiments
+
+The `cassandra/` directory contains the CQL schemas and a Python generator for the Lab 05 experiments. The generator produces 60 catalog items across six categories and 90 orders from ten customers by default. With the same seed and parameters, item and order UUIDs and data are reproducible.
+
+With the cluster running, generate the catalog and query files and execute them:
+
+```powershell
+python ./cassandra/generate.py --seed 2026 --items 60 --orders 90
+foreach ($file in @('schema.cql', 'seed.cql', 'queries.cql')) {
+    Get-Content -Raw "./cassandra/$file" |
+        docker compose -p hls-lab05 -f compose.cassandra.yml exec -T cassandra1 cqlsh
+    if ($LASTEXITCODE -ne 0) { throw "Failed: $file" }
+}
+```
+
+The catalog uses partition and clustering keys and Storage-Attached Indexes (SAI) to support queries without `ALLOW FILTERING`. To initialize the separate replication experiment:
+
+```powershell
+Get-Content -Raw ./cassandra/replication.cql |
+    docker compose -p hls-lab05 -f compose.cassandra.yml exec -T cassandra1 cqlsh
+
+foreach ($rf in 1..3) {
+    docker compose -p hls-lab05 -f compose.cassandra.yml exec -T cassandra1 `
+        nodetool status "hls_rf$rf"
+    docker compose -p hls-lab05 -f compose.cassandra.yml exec -T cassandra1 `
+        nodetool getendpoints "hls_rf$rf" records sample-1
+}
+```
+
+The experiments compare availability with RF = 1, 2, and 3 after stopping a replica, and demonstrate timestamp-based Last-Write-Wins conflict resolution after isolating and reconnecting the three nodes. The Lab 05 report and `../lab05/README.md` contain the detailed procedures and results.
 
 ## Tests
 
