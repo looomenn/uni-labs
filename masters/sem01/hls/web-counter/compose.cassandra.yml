@@ -1,0 +1,51 @@
+x-cassandra-common: &cassandra-common
+  image: cassandra:5.0
+  environment:
+    CASSANDRA_CLUSTER_NAME: hls-lab05
+    CASSANDRA_SEEDS: cassandra1
+    CASSANDRA_DC: dc1
+    CASSANDRA_RACK: rack1
+    CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+    MAX_HEAP_SIZE: 512M
+    HEAP_NEWSIZE: 128M
+  healthcheck:
+    test:
+      - CMD-SHELL
+      - cqlsh 127.0.0.1 9042 -e 'DESCRIBE CLUSTER' >/dev/null 2>&1
+    interval: 20s
+    timeout: 15s
+    retries: 30
+    start_period: 120s
+
+services:
+  cassandra1:
+    <<: *cassandra-common
+    ports:
+      - '127.0.0.1:19042:9042'
+    volumes:
+      - cassandra1-data:/var/lib/cassandra
+
+  cassandra2:
+    <<: *cassandra-common
+    depends_on:
+      cassandra1:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:19043:9042'
+    volumes:
+      - cassandra2-data:/var/lib/cassandra
+
+  cassandra3:
+    <<: *cassandra-common
+    depends_on:
+      cassandra2:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:19044:9042'
+    volumes:
+      - cassandra3-data:/var/lib/cassandra
+
+volumes:
+  cassandra1-data:
+  cassandra2-data:
+  cassandra3-data:

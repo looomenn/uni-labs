@@ -1,0 +1,46 @@
+task:
+  type: report
+  title: Task 5 — Робота з базовими функціями БД типу column family на прикладі Cassandra
+history:
+  type: misc
+  title: 'Lab05 — Cassandra: recorded commands and outputs'
+  date: 2026
+ddl:
+  type: web
+  title: Data Definition
+  author: Apache Cassandra
+  url: https://cassandra.apache.org/doc/latest/cassandra/developing/cql/ddl.html
+dml:
+  type: web
+  title: Data Manipulation
+  author: Apache Cassandra
+  url: https://cassandra.apache.org/doc/latest/cassandra/developing/cql/dml.html
+sai:
+  type: web
+  title: Working with Storage-attached indexing (SAI)
+  author: Apache Cassandra
+  url: https://cassandra.apache.org/doc/latest/cassandra/developing/cql/indexing/sai/sai-working-with.html
+dynamo:
+  type: web
+  title: Dynamo
+  author: Apache Cassandra
+  url: https://cassandra.apache.org/doc/stable/cassandra/architecture/dynamo.html
+nodetool:
+  type: web
+  title: Use Nodetool
+  author: Apache Cassandra
+  url: https://cassandra.apache.org/doc/stable/cassandra/troubleshooting/use_nodetool.html
+types:
+  type: web
+  title: Data Types
+  author: Apache Cassandra
+  url: https://cassandra.apache.org/doc/latest/cassandra/developing/cql/types.html
+read-repair:
+  type: web
+  title: Read repair
+  author: Apache Cassandra
+  url: https://cassandra.apache.org/doc/stable/cassandra/managing/operating/read_repair.html
+gocql:
+  type: web
+  title: gocql package
+  url: https://pkg.go.dev/github.com/gocql/gocql

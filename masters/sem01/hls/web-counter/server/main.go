@@ -11,6 +11,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/gocql/gocql"
 	"github.com/hazelcast/hazelcast-go-client"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -39,7 +40,13 @@ func main() {
 	addr := flag.String("addr", ":8080", "HTTP Server address")
 	storage := flag.String("storage", "memory", "Counter storage type")
 	filePath := flag.String("file", "counter.dat", "Counter storage file path")
+	
 	flag.Parse()
+
+	cassandraCL := os.Getenv("CASSANDRA_CONSISTENCY")
+	if cassandraCL == "" {
+		cassandraCL = "ONE"
+	}
 
 	switch *storage {
 	case "memory":
@@ -130,6 +137,32 @@ func main() {
 		}
 
 		counter = mongoCounter
+
+	case "cassandra":
+		var consistency gocql.Consistency
+
+		switch cassandraCL {
+		case "ONE":
+			consistency = gocql.One
+		case "QUORUM":
+			consistency = gocql.Quorum
+		default:
+			log.Fatalf("Invalid Cassandra consistency: %s", cassandraCL)
+		}
+
+		cassandraCounter, err := NewCassandraCounter(
+			"127.0.0.1",
+			19042,
+			consistency,
+		)
+		if err != nil {
+			log.Fatalf("Failed to connect to Cassandra: %v", err)
+		}
+
+		defer cassandraCounter.Close()
+		counter = cassandraCounter
+
+		log.Printf("Cassandra write consistency: %s", cassandraCL)
 
 	default:
 		log.Fatalf("Uknown storage type: %s", *storage)
